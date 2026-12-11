@@ -1,0 +1,18 @@
+{
+  "name": "目目小说 · HentaiPark 第三方站点",
+  "apiVersion": 2,
+  "sources": [
+    {
+      "key": "mumu",
+      "name": "目目小说",
+      "version": "0.1.0",
+      "minAppVersion": "0.9.2",
+      "type": "novel",
+      "category": "novel",
+      "description": "中文小说，支持推荐、分类筛选、搜索和分章阅读",
+      "file": "mumu.js",
+      "apiVersion": 2,
+      "sha256": "331981c76a0b1958c9ca3cf8d106872e4f886b74fabcdfa261456a4398819c3e"
+    }
+  ]
+}
