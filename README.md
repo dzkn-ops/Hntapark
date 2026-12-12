@@ -10,9 +10,18 @@ https://raw.githubusercontent.com/enenZs/HentaiPark-Sources/main/index.json
 
 也可以直接添加 [mumu.js 脚本直链](https://raw.githubusercontent.com/enenZs/HentaiPark-Sources/main/mumu.js)。推荐使用仓库地址，客户端可根据索引中的 SHA-256 校验脚本。
 
+## 切换线路
+
+进入「目目小说 → 右上角 ⋯ → 站点设置 → 访问线路」。同一插件支持 `www.mumu111111.com` 至 `www.mumu999999.com` 共 9 个域名，每个域名的数字相同并重复六次。更新原插件即可，不要卸载或重复添加。
+
+- **自动选择**：首次使用 3 号线，以后优先使用自动模式下最近成功的线路。遇到连接故障、超时或 HTTP 502/503/504，按顺序尝试其余线路。不会每次同时请求所有域名。
+- **固定域名**：选择指定域名后不再自动切换。可随时改回「自动选择」。
+- 搜索、书库、目录、正文都使用所选线路。切换时整次重读目录或章节，避免拼接不同站点的分页。插件、书籍和章节 ID 保持不变。
+- 验证状态按域名隔离。若遇到滑块，请在对应域名手动完成验证后重试。验证页、限流和明确的证书错误不会触发换线。
+
 ## 功能与限制
 
-- 版本 `0.1.4`，使用 [HentaiPark 插件协议](https://github.com/twobirdsfly/Hentai-Park/blob/main/docs/SOURCE_API.md) API v2。
+- 版本 `0.1.5`，使用 [HentaiPark 插件协议](https://github.com/twobirdsfly/Hentai-Park/blob/main/docs/SOURCE_API.md) API v2。
 - 推荐、书库和搜索结果的标题只显示书名。支持作者行的客户端在下方显示「作者：作者名 · 53.73 万字」。没有作者时，字数放在简介前。推荐只补充同页已有的信息，不逐本请求详情。
 - 列表与详情的总字数以万为单位，四舍五入至最多两位小数，不足一万时显示原字数。
 - 列表作者字段包含字数，可能影响按作者精确匹配的屏蔽规则。详情页保留原始作者名并单独显示字数。

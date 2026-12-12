@@ -1,43 +1,44 @@
 (function () {
   'use strict';
 
-  const HOME = 'https://www.mumu333333.com';
-  const DOMAIN = 'mumu333333.com';
+  const domains = Array.from({ length: 9 }, (_, index) => `mumu${String(index + 1).repeat(6)}.com`);
+  const defaultDomain = domains[2];
+  const originFor = domain => `https://www.${domain}`;
   const NUMBER = /^[1-9]\d{0,11}$/;
   const categories = ['全部', '玄幻奇幻', '仙侠武侠', '都市言情', '穿越历史', '科幻灵异', '藏经阁', '其他类别'];
   const sorts = ['monthvisit', 'allvisit', 'lastupdate', 'postdate', 'size'];
   const description = '中文小说，支持推荐、分类筛选、搜索和分章阅读';
   const labels = ['目目小说', description, ...categories.slice(1), '状态', '连载中', '已完本', '月人气', '总人气', '新书', '字数',
-    '关键词包含 GBK 不支持的字符', '列表解析失败', '分页解析失败', '小说目录为空或受限', '请先登录'];
+    '关键词包含 GBK 不支持的字符', '列表解析失败', '分页解析失败', '小说目录为空或受限', '请先登录', '访问线路', '自动选择'];
   const translations = {
     'zh-Hant': ['目目小說', '中文小說，支援推薦、分類篩選、搜尋和分章閱讀',
       '玄幻奇幻', '仙俠武俠', '都市言情', '穿越歷史', '科幻靈異', '藏經閣', '其他類別',
       '狀態', '連載中', '已完本', '月人氣', '總人氣', '新書', '字數',
-      '關鍵詞含有 GBK 不支援的字元', '清單解析失敗', '分頁解析失敗', '小說目錄為空或受限', '請先登入'],
+      '關鍵詞含有 GBK 不支援的字元', '清單解析失敗', '分頁解析失敗', '小說目錄為空或受限', '請先登入', '存取線路', '自動選擇'],
     en: ['Mumu Novels', 'Chinese novels with recommendations, filters, search and chapter reading',
       'Fantasy', 'Martial arts', 'Urban romance', 'History & time travel', 'Sci-fi & supernatural', 'Archives', 'Other',
       'Status', 'Ongoing', 'Completed', 'Monthly hits', 'All-time hits', 'New books', 'Word count',
-      'The query contains characters not supported by GBK', 'Cannot read the list', 'Cannot read page numbers', 'Chapter list empty or restricted', 'Sign in first'],
+      'The query contains characters not supported by GBK', 'Cannot read the list', 'Cannot read page numbers', 'Chapter list empty or restricted', 'Sign in first', 'Mirror', 'Automatic'],
     ja: ['目目小説', '中国語小説のおすすめ、絞り込み、検索、章別閲覧',
       'ファンタジー', '仙侠・武侠', '現代恋愛', '歴史・転生', 'SF・怪奇', '蔵書', 'その他',
       '状態', '連載中', '完結', '月間人気', '累計人気', '新刊', '文字数',
-      'GBK 非対応の文字が含まれています', '一覧を解析できません', 'ページ番号を解析できません', '目次が空か制限されています', 'ログインしてください'],
+      'GBK 非対応の文字が含まれています', '一覧を解析できません', 'ページ番号を解析できません', '目次が空か制限されています', 'ログインしてください', '接続先', '自動選択'],
     ko: ['무무 소설', '추천, 필터, 검색 및 회차별 읽기를 지원하는 중국어 소설',
       '판타지', '무협', '현대 로맨스', '역사와 시간 여행', 'SF와 초자연', '서고', '기타',
       '상태', '연재 중', '완결', '월간 인기', '누적 인기', '신작', '글자 수',
-      'GBK가 지원하지 않는 문자가 있습니다', '목록 분석 실패', '페이지 분석 실패', '목차가 비었거나 제한됨', '먼저 로그인하세요'],
+      'GBK가 지원하지 않는 문자가 있습니다', '목록 분석 실패', '페이지 분석 실패', '목차가 비었거나 제한됨', '먼저 로그인하세요', '접속 서버', '자동 선택'],
     es: ['Novelas Mumu', 'Novelas en chino con recomendaciones, filtros, búsqueda y lectura por capítulos',
       'Fantasía', 'Artes marciales', 'Romance urbano', 'Historia y viajes en el tiempo', 'Ciencia ficción y misterio', 'Archivo', 'Otros',
       'Estado', 'En curso', 'Finalizado', 'Visitas del mes', 'Visitas totales', 'Novedades', 'Palabras',
-      'La búsqueda incluye caracteres no compatibles con GBK', 'No se pudo leer la lista', 'Error de paginación', 'Índice vacío o restringido', 'Inicia sesión primero'],
+      'La búsqueda incluye caracteres no compatibles con GBK', 'No se pudo leer la lista', 'Error de paginación', 'Índice vacío o restringido', 'Inicia sesión primero', 'Servidor', 'Automático'],
     ru: ['Романы Mumu', 'Китайские романы с рекомендациями, фильтрами, поиском и чтением по главам',
       'Фэнтези', 'Боевые искусства', 'Городская романтика', 'История и путешествия во времени', 'Фантастика и мистика', 'Архив', 'Прочее',
       'Статус', 'Выходит', 'Завершено', 'За месяц', 'За всё время', 'Новинки', 'Объём',
-      'Запрос содержит символы вне GBK', 'Ошибка чтения списка', 'Ошибка разбора страниц', 'Оглавление пусто или недоступно', 'Сначала войдите'],
+      'Запрос содержит символы вне GBK', 'Ошибка чтения списка', 'Ошибка разбора страниц', 'Оглавление пусто или недоступно', 'Сначала войдите', 'Зеркало', 'Автовыбор'],
     ar: ['روايات مومو', 'روايات صينية مع توصيات وتصفية وبحث وقراءة حسب الفصل',
       'فانتازيا', 'فنون قتالية', 'رومانسية معاصرة', 'تاريخ وسفر عبر الزمن', 'خيال علمي وظواهر خارقة', 'الأرشيف', 'أخرى',
       'الحالة', 'مستمرة', 'مكتملة', 'زيارات الشهر', 'إجمالي الزيارات', 'كتب جديدة', 'عدد الكلمات',
-      'يحتوي البحث على أحرف لا يدعمها GBK', 'تعذرت قراءة القائمة', 'تعذرت قراءة أرقام الصفحات', 'الفهرس فارغ أو مقيّد', 'سجل الدخول أولاً'],
+      'يحتوي البحث على أحرف لا يدعمها GBK', 'تعذرت قراءة القائمة', 'تعذرت قراءة أرقام الصفحات', 'الفهرس فارغ أو مقيّد', 'سجل الدخول أولاً', 'الخادم', 'اختيار تلقائي'],
   };
   const options = [
     { key: 'category', label: '分类', type: 'select', default: '0',
@@ -91,21 +92,65 @@
     }).join('');
   }
 
-  async function documentAt(source, path, body) {
-    const url = HOME + path;
+  function canSwitch(error) {
+    if (error.code === 'TIMEOUT') return true;
+    if (error.code === 'HTTP') return [502, 503, 504].includes(error.status);
+    if (error.code !== 'NETWORK') return false;
+    const reason = error.diagnostics?.reason ?? 'NETWORK';
+    return ['DNS', 'CONNECTION', 'CONNECT_TIMEOUT', 'RECEIVE_TIMEOUT', 'SEND_TIMEOUT', 'NETWORK'].includes(reason);
+  }
+
+  function routed(load) {
+    return async function (...args) {
+      const selected = this.config.mirror;
+      const automatic = selected === 'auto';
+      if (!automatic && !domains.includes(selected)) throw Park.error('CONFIG', '筛选参数无效');
+      const saved = this.store.get('lastMirror');
+      const preferred = domains.includes(saved) ? saved : defaultDomain;
+      const candidates = automatic ? [preferred, ...domains.filter(domain => domain !== preferred)] : [selected];
+      for (const [index, domain] of candidates.entries()) {
+        const origin = originFor(domain);
+        let requested = false;
+        let failure;
+        const read = async (path, body) => {
+          if (failure) throw failure;
+          requested = true;
+          try {
+            return await documentAt(this, origin, path, body);
+          } catch (error) {
+            failure = error;
+            throw error;
+          }
+        };
+        try {
+          const result = await load(read, origin, ...args);
+          if (automatic && requested && this.store.get('lastMirror') === saved && saved !== domain) {
+            this.store.set('lastMirror', domain);
+          }
+          return result;
+        } catch (error) {
+          if (index === candidates.length - 1 || !canSwitch(error)) throw error;
+        }
+      }
+    };
+  }
+
+  async function documentAt(source, origin, path, body) {
+    const url = origin + path;
+    const headers = { Referer: origin + '/' };
+    if (body) Object.assign(headers, { 'Content-Type': 'application/x-www-form-urlencoded', Origin: origin });
     const response = await source.http.request({
-      url, responseType: 'base64', followRedirects: false,
-      ...(body ? { method: 'POST', body, readOnly: true,
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded', Origin: HOME } } : {}),
+      url, headers, responseType: 'base64', followRedirects: false, timeout: 10000,
+      ...(body ? { method: 'POST', body, readOnly: true } : {}),
     });
+    if (response.url && response.url !== url) throw Park.error('BLOCKED', '访问受限');
     const bytes = Uint8Array.from(atob(response.body), character => character.charCodeAt(0));
     const encoding = /utf-?8/i.test(response.headers['content-type'] || '') ? 'utf-8' : 'gbk';
     const html = new TextDecoder(encoding).decode(bytes);
     if (/_guard\/html\.js\?js=slider_html|<title>拖动验证<\/title>/i.test(html)) {
-      throw Park.error('CONFIRM_REQUIRED', '站点验证暂未完成', { url: HOME + '/' });
+      throw Park.error('CONFIRM_REQUIRED', '站点验证暂未完成', { url: origin + '/' });
     }
     source.http.ensureOk(response);
-    if (response.url && response.url !== url) throw Park.error('BLOCKED', '访问受限');
     return Park.html.parse(html.replace(/<img\b[^>]*\bsrc=["']\/toimg\/data\/(\d+)\.png["'][^>]*>/gi,
       (_, code) => glyphs[code] || '□'));
   }
@@ -214,46 +259,47 @@
   }
 
   Park.register({
-    key: 'mumu', name: '目目小说', version: '0.1.4', minAppVersion: '0.9.2',
+    key: 'mumu', name: '目目小说', version: '0.1.5', minAppVersion: '0.9.2',
     type: 'novel', category: 'novel', language: 'zh', color: '#30795C',
     description,
     i18n: Object.fromEntries(Object.entries(translations).map(([locale, values]) =>
       [locale, Object.fromEntries(labels.map((label, index) => [label, values[index]]))])),
-    homepage: HOME, domains: [DOMAIN],
+    homepage: originFor(defaultDomain), domains,
+    settings: [{ key: 'mirror', label: '访问线路', type: 'select', default: 'auto',
+      values: [{ value: 'auto', label: '自动选择' }, ...domains.map(value => ({ value, label: 'www.' + value }))] }],
     network: { mode: 'native', headers: {
       'User-Agent': 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36',
-      Referer: HOME + '/',
     } },
-    linkPatterns: ['(?:www\\.)?mumu333333\\.com/\\d+/([1-9]\\d{0,11})(?:_\\d+)?/'],
+    linkPatterns: domains.map(domain => `(?:www\\.)?${domain.replace('.', '\\.')}/\\d+/([1-9]\\d{0,11})(?:_\\d+)?/`),
     idPattern: '^[1-9]\\d{0,11}$',
     defaultFeed: 'recommended',
     feeds: [{ key: 'recommended', label: '推荐' }, ...sorts.map((key, index) => ({
       key, label: ['月人气', '总人气', '最新', '新书', '字数'][index], options,
     }))],
 
-    async feed(key, { page = 1, options = {} } = {}) {
-      if (key === 'recommended') return recommended(await documentAt(this, '/'));
+    feed: routed(async (read, origin, key, { page = 1, options = {} } = {}) => {
+      if (key === 'recommended') return recommended(await read('/'));
       const category = String(options.category ?? '0');
       const status = String(options.status ?? '0');
       if (!sorts.includes(key) || !/^[0-7]$/.test(category) || !/^[0-2]$/.test(status) || !NUMBER.test(String(page))) {
         throw Park.error('CONFIG', '筛选参数无效');
       }
-      const doc = await documentAt(this, `/shuku/${category}-${key}-${status}-${page}.html`);
+      const doc = await read(`/shuku/${category}-${key}-${status}-${page}.html`);
       return listing(doc, Number(page), category === '0' ? '' : categories[category]);
-    },
+    }),
 
-    async search({ keyword, page = 1 }) {
+    search: routed(async (read, origin, { keyword, page = 1 }) => {
       const query = String(keyword || '').trim();
       if (!query) return { items: [], page, hasNext: false };
       if (!NUMBER.test(String(page))) throw Park.error('CONFIG', '筛选参数无效');
-      const doc = await documentAt(this, '/s.php', `objectType=2&type=articlename&s=${encodeKeyword(query)}&page=${page}`);
+      const doc = await read('/s.php', `objectType=2&type=articlename&s=${encodeKeyword(query)}&page=${page}`);
       return listing(doc, Number(page), '', true);
-    },
+    }),
 
-    async detail(value) {
+    detail: routed(async (read, origin, value) => {
       const id = String(value);
       const path = bookPath(id);
-      const doc = await documentAt(this, path);
+      const doc = await read(path);
       const title = text(doc, '.detail h1');
       const info = Park.html.paragraphs(doc.querySelector('.detail .info'));
       const field = label => info.find(line => line.startsWith(label))?.slice(label.length).trim() || '';
@@ -263,7 +309,7 @@
       if (!title || total > 500) throw Park.error('PARSE', '小说目录为空或受限');
       const first = directory(doc, path, 1, total);
       const rest = await Park.utils.mapLimit(Array.from({ length: total - 1 }, (_, index) => index + 2), 3, async page => {
-        const next = await documentAt(this, `${path.slice(0, -1)}_${page}/`);
+        const next = await read(`${path.slice(0, -1)}_${page}/`);
         if (pageCount(next, page) !== total) throw Park.error('PARSE', '分页解析失败');
         return directory(next, path, page, total);
       });
@@ -279,17 +325,17 @@
         if (seen.size === previous) throw Park.error('PARSE', '分页解析失败');
       }
       const description = Park.html.paragraphs(doc.querySelector('.book-intro .bd')).join('\n');
-      return { id, title, url: HOME + path, cover: '', language: 'zh', mediaKind: 'novel',
+      return { id, title, url: origin + path, cover: '', language: 'zh', mediaKind: 'novel',
         authors: author ? [author] : [], category: field('类型：'), description, subtitle: count || description,
         badge: text(doc, '.detail .status').replace(/\.+$/, ''), tags: [], uploaded: '', chapters };
-    },
+    }),
 
-    async textChapter(id, chapterId) {
+    textChapter: routed(async (read, origin, id, chapterId) => {
       if (!NUMBER.test(String(chapterId))) throw Park.error('NOT_FOUND', '章节编号无效');
       const base = bookPath(id) + chapterId;
-      const first = chapterPart(await documentAt(this, base + '.html'), chapterId, 1);
+      const first = chapterPart(await read(base + '.html'), chapterId, 1);
       const rest = await Park.utils.mapLimit(Array.from({ length: first.total - 1 }, (_, index) => index + 2), 3, async page =>
-        chapterPart(await documentAt(this, `${base}_${page}.html`), chapterId, page, first));
+        chapterPart(await read(`${base}_${page}.html`), chapterId, page, first));
       const paragraphs = first.paragraphs;
       let endsParagraph = first.endsParagraph;
       for (const part of rest) {
@@ -298,6 +344,6 @@
         endsParagraph = part.endsParagraph;
       }
       return { title: first.title, paragraphs };
-    },
+    }),
   });
 })();
