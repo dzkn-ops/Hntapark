@@ -135,6 +135,35 @@
     };
   }
 
+  function decodePage(raw, encoding) {
+    const bytes = value => Uint8Array.from(value, character => character.charCodeAt(0));
+    const decoder = new TextDecoder(encoding);
+    const html = decoder.decode(bytes(raw));
+    if (encoding !== 'gbk' || !html.includes('chapter-list')) return html;
+
+    const title = raw.match(/<h1>([^<]+)<\/h1>/i)?.[1];
+    if (!title || !/[\x80-\xff]/.test(title)) return html;
+    const utf8 = new TextDecoder('utf-8');
+    const bookTitle = utf8.decode(bytes(title));
+    if (bookTitle.includes('\ufffd')) return html;
+    const headings = [...raw.matchAll(/<h4>([^<]+)<\/h4>/gi)];
+    const mixed = headings.some(([, heading]) => heading.startsWith(title) &&
+      decoder.decode(bytes(heading.slice(title.length))) === '章节列表');
+    if (!mixed) return html;
+
+    const decodeField = field => {
+      const value = utf8.decode(bytes(field));
+      if (!value.includes('\ufffd') && /[\u3400-\u9fff\uff01-\uff60]/.test(value)) return value;
+      return field.split(title).map(part => decoder.decode(bytes(part))).join(bookTitle);
+    };
+    return raw.replace(/[^<>\r\n]+/g, field => {
+      if (!/[\x80-\xff]/.test(field)) return field;
+      const trimmed = field.trimStart();
+      if (decoder.decode(bytes(trimmed.slice(0, 6))) === '作者：') return '作者：' + decodeField(trimmed.slice(6));
+      return decodeField(field);
+    });
+  }
+
   async function documentAt(source, origin, path, body) {
     const url = origin + path;
     const headers = { Referer: origin + '/' };
@@ -144,9 +173,8 @@
       ...(body ? { method: 'POST', body, readOnly: true } : {}),
     });
     if (response.url && response.url !== url) throw Park.error('BLOCKED', '访问受限');
-    const bytes = Uint8Array.from(atob(response.body), character => character.charCodeAt(0));
     const encoding = /utf-?8/i.test(response.headers['content-type'] || '') ? 'utf-8' : 'gbk';
-    const html = new TextDecoder(encoding).decode(bytes);
+    const html = decodePage(atob(response.body), encoding);
     if (/_guard\/html\.js\?js=slider_html|<title>拖动验证<\/title>/i.test(html)) {
       throw Park.error('CONFIRM_REQUIRED', '站点验证暂未完成', { url: origin + '/' });
     }
@@ -259,7 +287,7 @@
   }
 
   Park.register({
-    key: 'mumu', name: '目目小说', version: '0.1.5', minAppVersion: '0.9.2',
+    key: 'mumu', name: '目目小说', version: '0.1.6', minAppVersion: '0.9.2',
     type: 'novel', category: 'novel', language: 'zh', color: '#30795C',
     description,
     i18n: Object.fromEntries(Object.entries(translations).map(([locale, values]) =>

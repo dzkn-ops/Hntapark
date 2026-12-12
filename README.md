@@ -21,7 +21,8 @@ https://raw.githubusercontent.com/enenZs/HentaiPark-Sources/main/index.json
 
 ## 功能与限制
 
-- 版本 `0.1.5`，使用 [HentaiPark 插件协议](https://github.com/twobirdsfly/Hentai-Park/blob/main/docs/SOURCE_API.md) API v2。
+- 版本 `0.1.6`，使用 [HentaiPark 插件协议](https://github.com/twobirdsfly/Hentai-Park/blob/main/docs/SOURCE_API.md) API v2。
+- 兼容目录模板为 GBK、书名和章节名为 UTF-8 的混合编码页面，避免误报「小说目录为空或受限」。
 - 推荐、书库和搜索结果的标题只显示书名。支持作者行的客户端在下方显示「作者：作者名 · 53.73 万字」。没有作者时，字数放在简介前。推荐只补充同页已有的信息，不逐本请求详情。
 - 列表与详情的总字数以万为单位，四舍五入至最多两位小数，不足一万时显示原字数。
 - 列表作者字段包含字数，可能影响按作者精确匹配的屏蔽规则。详情页保留原始作者名并单独显示字数。
