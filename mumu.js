@@ -116,25 +116,37 @@
     return '/' + Math.floor(Number(id) / 1000) + '/' + id + '/';
   }
 
-  function book(link, author = '', category = '', subtitle = '') {
+  function wordCount(value) {
+    const digits = value.match(/^字数[：:]\s*(\d+)$/)?.[1];
+    return digits ? digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + ' 字' : '';
+  }
+
+  function book(link, author = '', category = '', subtitle = '', count = '') {
     const href = link?.getAttribute('href') || '';
     const id = href.match(/^\/\d+\/([1-9]\d{0,11})\/$/)?.[1];
     if (!id || href !== bookPath(id)) return null;
     const title = Park.html.text(link);
     if (!title) return null;
-    return { id, title, authors: author ? [author] : [], category, subtitle, tags: [], uploaded: '',
+    const listTitle = [title, author, count].filter(Boolean).join(' · ');
+    return { id, title: listTitle, authors: author ? [author] : [], category, subtitle, tags: [], uploaded: '',
       cover: '', language: 'zh', mediaKind: 'novel' };
   }
 
   function recommended(doc) {
     const items = new Map();
+    const updates = new Map();
+    for (const row of doc.querySelectorAll('.book-all-list li.column-2')) {
+      const href = row.querySelector('a.name')?.getAttribute('href');
+      if (href) updates.set(href, { author: text(row, '.author'), count: wordCount(text(row, '.words')) });
+    }
     for (const row of doc.querySelectorAll('.mod.recommend li, .mod.column-list li, .mod.block .column-list li, .mod.block .recommend li')) {
       const link = row.querySelector('.name a, h4 a') || row.querySelector('li > a');
       if (!link) continue;
       const category = text(link, 'span').replace(/^\[|\]$/g, '');
       link.querySelector('span')?.remove();
-      const author = text(row, 'h4 span, li > span').replace(/^\[|\]$/g, '');
-      const item = book(link, author, category, text(row, '.summary'));
+      const update = updates.get(link.getAttribute('href'));
+      const author = text(row, 'h4 span, li > span').replace(/^\[|\]$/g, '').trim() || update?.author;
+      const item = book(link, author, category, text(row, '.summary'), update?.count);
       if (item && !items.has(item.id)) items.set(item.id, item);
     }
     if (!items.size) throw Park.error('PARSE', '列表解析失败');
@@ -151,7 +163,7 @@
     const items = [];
     for (const row of doc.querySelectorAll('.book-all-list li.column-2')) {
       const author = text(row, '.info').match(/作者[：:]\s*(.*?)(?:\s*字数[：:]|$)/)?.[1]?.trim();
-      const item = book(row.querySelector('a.name'), author, category);
+      const item = book(row.querySelector('a.name'), author, category, '', wordCount(text(row, '.words')));
       if (!item) throw Park.error('PARSE', '列表解析失败');
       item.badge = text(row, '.right > span');
       items.push(item);
@@ -200,7 +212,7 @@
   }
 
   Park.register({
-    key: 'mumu', name: '目目小说', version: '0.1.0', minAppVersion: '0.9.2',
+    key: 'mumu', name: '目目小说', version: '0.1.2', minAppVersion: '0.9.2',
     type: 'novel', category: 'novel', language: 'zh', color: '#30795C',
     description,
     i18n: Object.fromEntries(Object.entries(translations).map(([locale, values]) =>
@@ -244,6 +256,7 @@
       const info = Park.html.paragraphs(doc.querySelector('.detail .info'));
       const field = label => info.find(line => line.startsWith(label))?.slice(label.length).trim() || '';
       const author = field('作者：');
+      const count = wordCount(info.find(line => /^字数[：:]/.test(line)) || '');
       const total = pageCount(doc, 1);
       if (!title || total > 500) throw Park.error('PARSE', '小说目录为空或受限');
       const first = directory(doc, path, 1, total);
@@ -265,7 +278,7 @@
       }
       const description = Park.html.paragraphs(doc.querySelector('.book-intro .bd')).join('\n');
       return { id, title, url: HOME + path, cover: '', language: 'zh', mediaKind: 'novel',
-        authors: author ? [author] : [], category: field('类型：'), description, subtitle: description,
+        authors: author ? [author] : [], category: field('类型：'), description, subtitle: count || description,
         badge: text(doc, '.detail .status').replace(/\.+$/, ''), tags: [], uploaded: '', chapters };
     },
 

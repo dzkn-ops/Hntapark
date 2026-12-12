@@ -12,7 +12,8 @@ https://raw.githubusercontent.com/enenZs/HentaiPark-Sources/main/index.json
 
 ## 功能与限制
 
-- 版本 `0.1.0`，使用 [HentaiPark 插件协议](https://github.com/twobirdsfly/Hentai-Park/blob/main/docs/SOURCE_API.md) API v2。
+- 版本 `0.1.2`，使用 [HentaiPark 插件协议](https://github.com/twobirdsfly/Hentai-Park/blob/main/docs/SOURCE_API.md) API v2。
+- 推荐、书库和搜索结果按「书名 · 作者 · 总字数」展示，缺失的字段自动省略。推荐只补充同页已有的信息，不逐本请求详情。详情页在标题下显示总字数。
 - 支持首页推荐、分类和连载状态筛选、按人气或字数等排序、关键词搜索、目录去重和章节内分页合并。
 - 站点使用手机 UA 和 GBK 编码，插件已内置相应设置。若返回 404，请检查是否在站点设置中覆盖了桌面 UA。
 - 如遇滑块验证，请在应用内选择「去确认」，按原站提示手动完成后返回重试。无需向他人提供 Cookie 或账号信息。
