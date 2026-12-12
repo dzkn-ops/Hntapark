@@ -117,8 +117,9 @@
   }
 
   function wordCount(value) {
-    const digits = value.match(/^字数[：:]\s*(\d+)$/)?.[1];
-    return digits ? digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + ' 字' : '';
+    const words = Number(value.match(/^字数[：:]\s*(\d+)$/)?.[1]);
+    if (!Number.isSafeInteger(words)) return '';
+    return words < 10000 ? `${words} 字` : `${Math.round(words / 100) / 100} 万字`;
   }
 
   function book(link, author = '', category = '', subtitle = '', count = '') {
@@ -127,8 +128,9 @@
     if (!id || href !== bookPath(id)) return null;
     const title = Park.html.text(link);
     if (!title) return null;
-    const listTitle = [title, author, count].filter(Boolean).join(' · ');
-    return { id, title: listTitle, authors: author ? [author] : [], category, subtitle, tags: [], uploaded: '',
+    const authors = author ? [count ? `${author} · ${count}` : author] : [];
+    const summary = author || !count ? subtitle : [count, subtitle].filter(Boolean).join('\n');
+    return { id, title, authors, category, subtitle: summary, tags: [], uploaded: '',
       cover: '', language: 'zh', mediaKind: 'novel' };
   }
 
@@ -212,7 +214,7 @@
   }
 
   Park.register({
-    key: 'mumu', name: '目目小说', version: '0.1.2', minAppVersion: '0.9.2',
+    key: 'mumu', name: '目目小说', version: '0.1.4', minAppVersion: '0.9.2',
     type: 'novel', category: 'novel', language: 'zh', color: '#30795C',
     description,
     i18n: Object.fromEntries(Object.entries(translations).map(([locale, values]) =>
