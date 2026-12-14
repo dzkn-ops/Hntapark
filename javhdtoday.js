@@ -38,6 +38,8 @@
     'latest-news', 'dmca', 'faq', 'contact', 'terms', 'privacy', 'videos', 'video'
   ]);
 
+  const UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36';
+
   const text = (node, selector) => Park.html.text(node?.querySelector(selector));
 
   function selectedSite(source) {
@@ -97,6 +99,7 @@
         Referer: site.home + '/',
         Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
         'Accept-Language': 'en-US,en;q=0.9',
+        'User-Agent': UA,
       },
       timeout: 25000,
     });
@@ -106,8 +109,10 @@
     if (response.headers['cf-mitigated'] === 'challenge' || /_cf_chl_opt\s*=|<title>Just a moment/i.test(html.slice(0, 65536))) {
       throw Park.error('CONFIRM_REQUIRED', 'Cloudflare verification required', { url: site.home + '/' });
     }
+    source.http.ensureOk(response);
+    if (!html.trim()) throw Park.error('NETWORK', 'Empty response');
     return {
-      doc: html.trim() ? Park.html.parse(html) : null,
+      doc: Park.html.parse(html),
       html,
       status,
       pageTitle,
@@ -213,10 +218,75 @@
     };
   }
 
+  function cleanMediaUrl(raw) {
+    if (!raw) return '';
+    let u = String(raw).trim()
+      .replace(/\\\//g, '/')
+      .replace(/&amp;/g, '&')
+      .replace(/\u002F/gi, '/');
+    if (u.startsWith('//')) u = 'https:' + u;
+    if (!/^https?:\/\//i.test(u)) return '';
+    return u;
+  }
+
+  function extractStreams(doc, html, pageUrl) {
+    const directStreams = [];
+    const embedStreams = [];
+    const seen = new Set();
+
+    const addDirect = (label, rawUrl) => {
+      const clean = cleanMediaUrl(rawUrl);
+      if (!clean || seen.has(clean)) return;
+      // Abaikan thumbnail/poster gambar
+      if (/\.(?:jpg|jpeg|png|webp|gif)(?:\?|$)/i.test(clean)) return;
+      seen.add(clean);
+      directStreams.push({ label, url: clean, direct: true });
+    };
+
+    const addEmbed = (label, rawUrl) => {
+      const clean = cleanMediaUrl(rawUrl);
+      if (!clean || seen.has(clean) || clean === pageUrl) return;
+      seen.add(clean);
+      embedStreams.push({ label, url: clean, direct: false });
+    };
+
+    // 1. Tag <video> dan <source>
+    for (const v of (doc?.querySelectorAll('video[src]') || [])) {
+      addDirect(v.getAttribute('label') || 'Stream', v.getAttribute('src'));
+    }
+    for (const s of (doc?.querySelectorAll('video source[src], source[src]') || [])) {
+      addDirect(s.getAttribute('label') || s.getAttribute('title') || 'MP4', s.getAttribute('src'));
+    }
+
+    // 2. Pola atribut/script umum pada player video (JWPlayer, Video.js, KVS, HLS/MP4)
+    const patterns = [
+      /(?:video_(?:alt_)?url(?:\d+)?|file|src|stream_url|hls_url|mp4_url)\s*[:=]\s*['"]([^'"]+\.(?:mp4|m3u8)(?:\?[^'"]*)?)['"]/gi,
+      /["'](https?:(?:\\\/|[^"'\s])+\.(?:mp4|m3u8)(?:\?[^"'\s]*)?)["']/gi,
+    ];
+    for (const rx of patterns) {
+      for (const m of html.matchAll(rx)) {
+        const u = cleanMediaUrl(m[1]);
+        if (!u) continue;
+        const qMatch = u.match(/(\d{3,4}p)/i);
+        const label = qMatch ? qMatch[1] : (u.toLowerCase().includes('.m3u8') ? 'HLS (m3u8)' : 'MP4');
+        addDirect(label, u);
+      }
+    }
+
+    // 3. Iframe / embed player fallback
+    for (const ifr of (doc?.querySelectorAll('iframe[src]') || [])) {
+      const src = ifr.getAttribute('src') || '';
+      if (/facebook|twitter|addthis|disqus|ads|banner|analytics/i.test(src)) continue;
+      addEmbed('Embed Player', src);
+    }
+
+    return [...directStreams, ...embedStreams];
+  }
+
   Park.register({
     key: 'javhdtoday',
     name: 'JavHD.today',
-    version: '0.1.5',
+    version: '0.1.6',
     minAppVersion: '0.9.2',
     type: 'video',
     category: 'video',
@@ -240,7 +310,7 @@
     network: {
       mode: 'webview',
       headers: {
-        'User-Agent': 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36',
+        'User-Agent': UA,
       },
     },
     linkPatterns: ['https?://(?:www\.)?javhdz?\.today/[^?#\s]+'],
@@ -254,54 +324,28 @@
       const site = selectedSite(this);
       const feedObj = feeds.find(f => f.key === key) || feeds[0];
       const p = Number(page) || 1;
-      const diag = [];
-
-      const sitesToTry = [site, ...sites.filter(s => s.key !== site.key)];
-      for (const targetSite of sitesToTry) {
-        for (const basePath of feedObj.paths) {
-          try {
-            let path;
-            if (basePath === '/') {
-              path = p > 1 ? `/page/${p}/` : '/';
-            } else if (basePath.includes('?')) {
-              path = p > 1 ? `${basePath}&page=${p}` : basePath;
-            } else {
-              const cleanBase = basePath.replace(/\/$/, '');
-              path = p > 1 ? `${cleanBase}/page/${p}/` : `${cleanBase}/`;
-            }
-            const resRead = await read(this, targetSite, path);
-            const parsed = parseVideos(targetSite, resRead.doc, resRead.html, p);
-            if (parsed.items.length) return parsed;
-            const linkCount = resRead.doc ? resRead.doc.querySelectorAll('a[href]').length : 0;
-            diag.push(`${targetSite.domain}${path} -> HTTP ${resRead.status} | Title: "${resRead.pageTitle || 'empty'}" | Links: ${linkCount} | Len: ${resRead.html.length}`);
-          } catch (err) {
-            if (err.code === 'CONFIRM_REQUIRED') throw err;
-            diag.push(`${targetSite.domain}${basePath} -> ERR: ${err.message || err}`);
+      let lastErr;
+      for (const basePath of feedObj.paths) {
+        try {
+          let path;
+          if (basePath === '/') {
+            path = p > 1 ? `/page/${p}/` : '/';
+          } else if (basePath.includes('?')) {
+            path = p > 1 ? `${basePath}&page=${p}` : basePath;
+          } else {
+            const cleanBase = basePath.replace(/\/$/, '');
+            path = p > 1 ? `${cleanBase}/page/${p}/` : `${cleanBase}/`;
           }
+          const { doc, html } = await read(this, site, path);
+          const res = parseVideos(site, doc, html, p);
+          if (res.items.length) return res;
+        } catch (err) {
+          lastErr = err;
+          if (err.code === 'CONFIRM_REQUIRED') throw err;
         }
       }
-
-      // Tampilkan hasil diagnosa langsung di daftar agar terlihat jelas apa yang diterima aplikasi
-      return {
-        items: [
-          {
-            id: 'jhd-diag',
-            title: `[DIAG v0.1.5] ${diag[0] || 'No response'}`,
-            cover: '',
-            language: 'id',
-            mediaKind: 'video',
-            authors: ['Debug'],
-            category: 'Diagnostic',
-            badge: 'DEBUG',
-            uploaded: '',
-            subtitle: diag.slice(1, 3).join(' || ') || 'Ketuk untuk lihat detail HTML',
-            tags: ['debug'],
-            _diagText: diag.join('\n'),
-          },
-        ],
-        page: 1,
-        hasNext: false,
-      };
+      if (lastErr) throw lastErr;
+      throw Park.error('PARSE', 'Cannot read list');
     },
     async search({ keyword, page = 1 }) {
       const site = selectedSite(this);
@@ -328,84 +372,43 @@
     async detail(value) {
       const site = selectedSite(this);
       const vp = identify(this, value);
-      if (vp === 'diag') {
-        const resRead = await read(this, site, '/');
-        const snippet = resRead.html.replace(/\s+/g, ' ').slice(0, 1500);
-        return {
-          id: 'jhd-diag',
-          title: `Diagnostic v0.1.5 (HTTP ${resRead.status})`,
-          url: resRead.finalUrl,
-          language: 'id',
-          mediaKind: 'video',
-          cover: '',
-          authors: [],
-          category: 'Diagnostic',
-          tags: [],
-          uploaded: '',
-          subtitle: resRead.pageTitle,
-          description: `URL: ${resRead.finalUrl}\nTitle: ${resRead.pageTitle}\nHTML Length: ${resRead.html.length}\n\nSnippet:\n${snippet}`,
-          chapters: [{ id: '1', title: 'Diagnostic Info', url: site.home + '/' }],
-          episodes: [{ id: '1', title: 'Diagnostic Info', url: site.home + '/' }],
-          related: [],
-        };
-      }
-
       const path = `/${vp.replace(/^\//, '')}/`;
+      const pageUrl = site.home + path;
       const { doc, html } = await read(this, site, path);
       const title = text(doc, 'h1, .headline h1, .video-title, .entry-title') || `JavHD #${vp}`;
-      const poster = doc?.querySelector('meta[property="og:image"]')?.getAttribute('content')
-        || doc?.querySelector('video[poster]')?.getAttribute('poster') || '';
+      const poster = cleanMediaUrl(
+        doc?.querySelector('meta[property="og:image"]')?.getAttribute('content')
+        || doc?.querySelector('video[poster]')?.getAttribute('poster')
+        || ''
+      );
       const actors = [...(doc?.querySelectorAll('a[href*="/pornstar/"], a[href*="/actor/"], a[href*="/model/"]') || [])].map(a => Park.html.text(a)).filter(Boolean);
       const tags = [...(doc?.querySelectorAll('a[href*="/tag/"], a[href*="/tags/"], a[href*="/category/"], .tag') || [])].map(a => Park.html.text(a)).filter(Boolean);
       const desc = text(doc, '.description, .video-description, #video-desc') || '';
 
-      const streamUrls = [];
-      const seenUrl = new Set();
-      const addStream = (label, rawUrl) => {
-        if (!rawUrl || seenUrl.has(rawUrl)) return;
-        const clean = rawUrl.replace(/\\\//g, '/');
-        if (!/^https?:\/\//.test(clean)) return;
-        seenUrl.add(clean);
-        streamUrls.push({ label, url: clean });
-      };
+      const streams = extractStreams(doc, html, pageUrl);
+      const episodes = streams.map((s, idx) => ({
+        id: String(idx + 1),
+        title: s.label,
+        url: s.url,
+      }));
 
-      for (const src of (doc?.querySelectorAll('video source[src]') || [])) {
-        addStream(src.getAttribute('label') || src.getAttribute('title') || 'MP4', src.getAttribute('src'));
-      }
-      const sourceMatches = html.matchAll(/(?:video_(?:alt_)?url(?:\d+)?|file|src)\s*[:=]\s*['"](https?:[^'"]+\.(?:mp4|m3u8)[^'"]*)['"]/gi);
-      for (const m of sourceMatches) {
-        const u = m[1];
-        const qMatch = u.match(/(\d{3,4}p)/i);
-        addStream(qMatch ? qMatch[1] : (u.includes('.m3u8') ? 'HLS' : 'MP4'), u);
-      }
-      if (!streamUrls.length) {
-        const generic = html.match(/https?:\/\/[^"'\s]+\.(?:mp4|m3u8)(?:\?[^"'\s]*)?/gi) || [];
-        for (const u of generic) {
-          addStream(u.includes('.m3u8') ? 'HLS' : 'MP4', u);
-        }
-      }
-      const iframeSrc = doc?.querySelector('iframe[src*="embed"], iframe[src*="player"], .player iframe, iframe[allowfullscreen]')?.getAttribute('src');
-      if (!streamUrls.length && iframeSrc) {
-        addStream('Embed Player', iframeSrc.startsWith('//') ? 'https:' + iframeSrc : iframeSrc);
-      }
-
-      const episodes = streamUrls.length
-        ? streamUrls.map((s, idx) => ({ id: String(idx + 1), title: s.label, url: s.url }))
-        : [{ id: '1', title: 'Watch Video', url: site.home + path }];
+      const streamSummary = streams.length
+        ? streams.map(s => `${s.label}: ${s.url}`).join('\n')
+        : `Halaman asli: ${pageUrl}\n(Stream langsung tidak ditemukan di HTML statis; gunakan tombol buka web/browser jika embed memakai JS)`;
 
       return {
         id: 'jhd-' + vp,
         title,
-        url: site.home + path,
+        url: pageUrl,
         language: 'ja',
         mediaKind: 'video',
-        cover: poster.startsWith('//') ? 'https:' + poster : poster,
+        cover: poster,
         authors: actors,
         category: 'JAV',
         tags,
         uploaded: '',
         subtitle: actors.join(', '),
-        description: desc || (streamUrls.length ? streamUrls.map(s => `${s.label}: ${s.url}`).join('\n') : ''),
+        description: desc ? `${desc}\n\n${streamSummary}` : streamSummary,
         chapters: episodes,
         episodes,
         related: [],
@@ -418,7 +421,11 @@
       if (!target?.url) throw Park.error('PARSE', 'Video stream not found');
       return {
         url: target.url,
-        headers: { Referer: site.home + '/' },
+        headers: {
+          Referer: info.url || (site.home + '/'),
+          Origin: site.home,
+          'User-Agent': UA,
+        },
       };
     },
     async textChapter(value) {

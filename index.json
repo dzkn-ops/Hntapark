@@ -54,14 +54,14 @@
     {
       "key": "tokyomotion",
       "name": "TokyoMotion",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "minAppVersion": "0.9.2",
       "type": "video",
       "category": "video",
       "description": "TokyoMotion Video Streaming & Search",
       "file": "tokyomotion.js",
       "apiVersion": 2,
-      "sha256": "64469f8180c01c6c99687ee0c1feb8b6ea352642ce11252e68bc1bab619da279"
+      "sha256": "16537d64f1bec33d3d0d7bb3e4080379315ec82e6de5c2532db1b63cb5fd692d"
     },
     {
       "key": "rule34video",
@@ -78,14 +78,14 @@
     {
       "key": "javhdtoday",
       "name": "JavHD.today",
-      "version": "0.1.5",
+      "version": "0.1.6",
       "minAppVersion": "0.9.2",
       "type": "video",
       "category": "video",
       "description": "JavHD.today JAV Streaming & Search",
       "file": "javhdtoday.js",
       "apiVersion": 2,
-      "sha256": "c8dc3521a2fb9b881882b017e5e3505708798e22de43a3b8e5d4e9cf9c86f2f9"
+      "sha256": "31586350b513676debe844a6288cd32158964095a6325193b3de10332f2cc2e0"
     }
   ]
 }
