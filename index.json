@@ -78,14 +78,14 @@
     {
       "key": "javhdtoday",
       "name": "JavHD.today",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "minAppVersion": "0.9.2",
       "type": "video",
       "category": "video",
       "description": "JavHD.today JAV Streaming & Search",
       "file": "javhdtoday.js",
       "apiVersion": 2,
-      "sha256": "8c4bfae40ce79fb026961bcf763cd0fc694d874114af8d406456d730cb51ace5"
+      "sha256": "047613ac50bbe8cbfd8d35e53d36c74679dbff049d6162663df6caea2419a978"
     }
   ]
 }
