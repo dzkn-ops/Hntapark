@@ -25,6 +25,42 @@
       "file": "diyibanzhu.js",
       "apiVersion": 2,
       "sha256": "db660e1ef37cd2de75bdf026ea034655b8ce6886e25b17ec85dc47e50325419b"
+    },
+    {
+      "key": "f95zone",
+      "name": "F95zone",
+      "version": "0.1.0",
+      "minAppVersion": "0.9.2",
+      "type": "novel",
+      "category": "novel",
+      "description": "F95zone adult games and visual novels portal",
+      "file": "f95zone.js",
+      "apiVersion": 2,
+      "sha256": "2832e55f087e041f55c7fc630b443aae5e8b364a2df3c5d4717cc3b8571274bc"
+    },
+    {
+      "key": "ryuugames",
+      "name": "RyuuGames",
+      "version": "0.1.0",
+      "minAppVersion": "0.9.2",
+      "type": "novel",
+      "category": "novel",
+      "description": "RyuuGames Visual Novel & Eroge Downloads",
+      "file": "ryuugames.js",
+      "apiVersion": 2,
+      "sha256": "73e88a569b03bbff845bd4504be7d9d927a6692c80bdd9c18beb6b21812814c9"
+    },
+    {
+      "key": "tokyomotion",
+      "name": "TokyoMotion",
+      "version": "0.1.0",
+      "minAppVersion": "0.9.2",
+      "type": "video",
+      "category": "video",
+      "description": "TokyoMotion Video Streaming & Search",
+      "file": "tokyomotion.js",
+      "apiVersion": 2,
+      "sha256": "64469f8180c01c6c99687ee0c1feb8b6ea352642ce11252e68bc1bab619da279"
     }
   ]
 }
