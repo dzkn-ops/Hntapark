@@ -1,96 +1,108 @@
 (function () {
   'use strict';
 
-  const HOME = 'https://javhd.today';
+  const sites = [
+    { key: 'main', domain: 'javhd.today', home: 'https://javhd.today' },
+    { key: 'backup', domain: 'javhdz.today', home: 'https://javhdz.today' },
+  ];
+
   const description = 'JavHD.today JAV Streaming & Search';
-  const labels = ['JavHD.today', description, 'Recent Videos', 'Most Viewed', 'Top Rated', 'Uncensored',
+  const labels = ['JavHD.today', description, 'Site Mirror', 'Recent Videos', 'Most Viewed', 'Top Rated', 'Jav Sub', 'Uncensored',
     'Cannot read list', 'Video stream not found'];
   const translations = {
-    id: ['JavHD.today', 'Streaming & Pencarian JAV JavHD.today', 'Video Terbaru', 'Paling Banyak Dilihat', 'Rating Tertinggi', 'Tanpa Sensor',
+    id: ['JavHD.today', 'Streaming & Pencarian JAV JavHD.today', 'Alamat Mirror', 'Video Terbaru', 'Paling Banyak Dilihat', 'Rating Tertinggi', 'Subtitle Inggris', 'Tanpa Sensor',
       'Gagal membaca daftar', 'Aliran video tidak ditemukan'],
-    'zh-Hans': ['JavHD.today', 'JavHD.today 日本成人视频在线播放与搜索', '最新视频', '最多观看', '最高评分', '无码视频',
+    'zh-Hans': ['JavHD.today', 'JavHD.today 日本成人视频在线播放与搜索', '访问线路', '最新视频', '最多观看', '最高评分', '英文字幕', '无码视频',
       '列表解析失败', '未找到视频流地址'],
   };
 
   const feeds = [
-    { key: 'recent', label: 'Recent Videos', paths: ['/recent/', '/latest-updates/', '/videos?o=mr', '/'] },
-    { key: 'viewed', label: 'Most Viewed', paths: ['/popular/', '/most-viewed/', '/videos?o=mv'] },
-    { key: 'rated', label: 'Top Rated', paths: ['/top-rated/', '/videos?o=tr'] },
-    { key: 'uncensored', label: 'Uncensored', paths: ['/uncensored/', '/videos/uncensored', '/category/uncensored/'] },
+    { key: 'recent', label: 'Recent Videos', paths: ['/recent/', '/latest-update/', '/'] },
+    { key: 'viewed', label: 'Most Viewed', paths: ['/popular/', '/most-view-today/', '/most-view-week/'] },
+    { key: 'rated', label: 'Top Rated', paths: ['/rated/', '/best-jav/'] },
+    { key: 'javsub', label: 'Jav Sub', paths: ['/jav-sub/', '/category/jav-sub/'] },
+    { key: 'uncensored', label: 'Uncensored', paths: ['/uncensored/', '/category/uncensored/'] },
   ];
+
+  const ignoredPrefixes = new Set([
+    'tag', 'tags', 'actor', 'actors', 'pornstar', 'pornstars', 'model', 'models',
+    'category', 'categories', 'studio', 'studios', 'search', 'page', 'login',
+    'signup', 'calendar', 'topcharts', 'playlists', 'request', 'photos', 'users',
+    'recent', 'popular', 'rated', 'best-jav', 'latest-update', 'most-view-today',
+    'most-view-week', 'jav-sub', 'uncensored', 'reducing-mosaic', 'amateur', 'news',
+    'latest-news', 'dmca', 'faq', 'contact', 'terms', 'privacy'
+  ]);
 
   const text = (node, selector) => Park.html.text(node?.querySelector(selector));
 
-  function address(href) {
+  function selectedSite(source) {
+    return sites.find(s => s.key === source?.config?.site) || sites[0];
+  }
+
+  function address(site, href) {
     if (!href || /[\s\\]/.test(href)) return null;
     try {
-      const url = new URL(href, HOME + '/');
-      if (url.origin === HOME) return url;
+      const url = new URL(href, site.home + '/');
+      if (url.origin === site.home) return url;
     } catch (_) {}
     return null;
   }
 
-  function extractId(href) {
-    const url = address(href);
+  function extractId(site, href) {
+    const url = address(site, href);
     if (!url) return '';
     const p = url.pathname.replace(/^\/|\/$/g, '');
-    if (!p || p.startsWith('tag/') || p.startsWith('actor/') || p.startsWith('model/') || p.startsWith('category/') || p.startsWith('search') || p.startsWith('page/')) {
-      return '';
-    }
-    const videoMatch = p.match(/^(?:video|watch|v|jav)\/([^?#]+)$/);
-    if (videoMatch) return p;
-    const codeMatch = p.match(/^([a-zA-Z]{2,8}-\d{2,6}(?:-[^?#]+)?|\d{4,12}(?:-[^?#]+)?)$/);
-    if (codeMatch) return p;
+    if (!p || url.search) return '';
+    const firstSeg = p.split('/')[0].toLowerCase();
+    if (ignoredPrefixes.has(firstSeg)) return '';
+
+    // Cocokkan /video/12345/slug atau /12345/slug atau /mgnl-214-judul-video
+    if (/^(?:video|watch|v|jav)\/[^?#]+$/i.test(p)) return p;
+    if (/^\d{3,12}(?:\/[^?#]+)?$/.test(p)) return p;
+    if (/^[a-zA-Z0-9]{2,12}-\d{2,6}(?:-[^?#]+)?$/i.test(p)) return p;
     return '';
   }
 
-  function identify(value) {
+  function identify(source, value) {
+    const site = selectedSite(source);
     const input = String(value || '').trim();
     if (input.startsWith('jhd-')) return input.slice(4);
-    const vp = extractId(input);
-    if (vp) return vp;
+    for (const s of sites) {
+      const vp = extractId(s, input);
+      if (vp) return vp;
+    }
     if (/^[a-zA-Z0-9._-]+(?:\/[a-zA-Z0-9._-]+)*$/.test(input)) return input;
     throw Park.error('NOT_FOUND', 'Invalid video ID');
   }
 
-  async function read(source, path) {
-    const url = address(path);
+  async function read(source, site, path) {
+    const url = address(site, path);
     if (!url) throw Park.error('BLOCKED', 'Invalid URL');
     const response = await source.http.request({
       url: url.href,
-      origin: HOME,
-      headers: { Referer: HOME + '/' },
+      origin: site.home,
+      headers: { Referer: site.home + '/' },
       timeout: 18000,
     });
     const html = response.body || '';
     if (response.headers['cf-mitigated'] === 'challenge' || /_cf_chl_opt\s*=|<title>Just a moment/i.test(html.slice(0, 65536))) {
-      throw Park.error('CONFIRM_REQUIRED', 'Cloudflare verification required', { url: HOME + '/' });
+      throw Park.error('CONFIRM_REQUIRED', 'Cloudflare verification required', { url: site.home + '/' });
     }
     source.http.ensureOk(response);
     if (!html.trim()) throw Park.error('NETWORK', 'Empty response');
     return { doc: Park.html.parse(html), html };
   }
 
-  function parseVideos(doc, page) {
-    const candidates = [
-      ...doc.querySelectorAll('article, .video-item, .thumb, .item, .well, .movie-item, [class*="video"], [class*="post"]'),
-      ...doc.querySelectorAll('a[href]'),
-    ];
+  function parseVideos(site, doc, page) {
+    const links = [...doc.querySelectorAll('a[href]')];
     const items = [];
     const seen = new Set();
 
-    for (const node of candidates) {
-      const isLink = node.matches?.('a[href]');
-      const link = isLink ? node : node.querySelector('a[href]');
-      if (!link) continue;
-
-      const vp = extractId(link.getAttribute('href'));
+    for (const link of links) {
+      const vp = extractId(site, link.getAttribute('href'));
       if (!vp || seen.has(vp)) continue;
 
-      const container = isLink
-        ? (node.closest('article, .video-item, .thumb, .item, .well, .col-sm-6, .col-md-4, .col-xs-6, li') || node)
-        : node;
-
+      const container = link.closest('.item, .thumb, .video-item, .well, article, .col-sm-6, .col-md-4, .col-md-3, .col-xs-6, li') || link.parentElement || link;
       const img = container.querySelector('img[data-src], img[data-original], img[data-lazy-src], img[src]');
       let cover = img?.getAttribute('data-src')
         || img?.getAttribute('data-original')
@@ -101,14 +113,15 @@
 
       const title = link.getAttribute('title')?.trim()
         || img?.getAttribute('alt')?.trim()
-        || text(container, '.video-title, .entry-title, .title, h2, h3, h4, h5, strong')
+        || text(container, '.video-title, .title, h2, h3, h4, h5, strong')
         || Park.html.text(link);
 
-      if (!title || title.length < 2) continue;
-      if (!cover && !isLink) continue;
+      if (!title || title.length < 3) continue;
+      // Hindari link navigasi/menu kecil tanpa thumbnail
+      if (!cover && !container.querySelector('.duration, .time, .views')) continue;
 
       seen.add(vp);
-      const duration = text(container, '.duration, .video-duration, .time, .length');
+      const duration = text(container, '.duration, .video-duration, .time');
       const views = text(container, '.video-views, .views');
       const added = text(container, '.video-added, .added, time');
 
@@ -127,7 +140,7 @@
       });
     }
 
-    const next = doc.querySelector('.pagination a.next, .pagination .next a, a.next, .nav-previous a, .pagination li.active + li a');
+    const next = doc.querySelector('.pagination a.next, .pagination .next a, a.next, .pagination li.active + li a');
     return {
       items,
       page,
@@ -138,7 +151,7 @@
   Park.register({
     key: 'javhdtoday',
     name: 'JavHD.today',
-    version: '0.1.1',
+    version: '0.1.2',
     minAppVersion: '0.9.2',
     type: 'video',
     category: 'video',
@@ -148,32 +161,41 @@
     description,
     i18n: Object.fromEntries(Object.entries(translations).map(([locale, values]) =>
       [locale, Object.fromEntries(labels.map((label, index) => [label, values[index]]))])),
-    homepage: HOME,
-    domains: ['javhd.today', 'www.javhd.today'],
+    homepage: sites[0].home,
+    domains: sites.map(s => s.domain),
+    settings: [
+      {
+        key: 'site',
+        type: 'select',
+        label: 'Site Mirror',
+        default: 'main',
+        values: sites.map(s => ({ value: s.key, label: s.domain })),
+      },
+    ],
     network: {
       mode: 'native',
       headers: {
         'User-Agent': 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36',
       },
     },
-    linkPatterns: ['https?://(?:www\.)?javhd\.today/[^?#\s]+'],
+    linkPatterns: ['https?://(?:www\.)?javhdz?\.today/[^?#\s]+'],
     idPattern: '^[a-zA-Z0-9._-]+(?:/[a-zA-Z0-9._-]+)*$',
     resolveLink(value) {
-      return 'jhd-' + identify(value);
+      return 'jhd-' + identify(this, value);
     },
     defaultFeed: 'recent',
     feeds: feeds.map(({ key, label }) => ({ key, label })),
     async feed(key, { page = 1 } = {}) {
+      const site = selectedSite(this);
       const feedObj = feeds.find(f => f.key === key) || feeds[0];
       const p = Number(page) || 1;
       let lastErr;
       for (const basePath of feedObj.paths) {
         try {
-          const path = p > 1
-            ? (basePath.includes('?') ? `${basePath}&page=${p}` : `${basePath.replace(/\/$/, '')}/page/${p}/`)
-            : basePath;
-          const { doc } = await read(this, path);
-          const res = parseVideos(doc, p);
+          const cleanBase = basePath.replace(/\/$/, '');
+          const path = p > 1 ? `${cleanBase}/${p}/` : (basePath === '/' ? '/' : `${cleanBase}/`);
+          const { doc } = await read(this, site, path);
+          const res = parseVideos(site, doc, p);
           if (res.items.length) return res;
         } catch (err) {
           lastErr = err;
@@ -184,18 +206,20 @@
       throw Park.error('PARSE', 'Cannot read list');
     },
     async search({ keyword, page = 1 }) {
+      const site = selectedSite(this);
       const q = String(keyword || '').trim();
       if (!q) return { items: [], page, hasNext: false };
       const p = Number(page) || 1;
+      const slug = encodeURIComponent(q).replace(/%20/g, '-');
       const searchPaths = [
+        p > 1 ? `/search/${slug}/${p}/` : `/search/${slug}/`,
+        p > 1 ? `/search/videos/${encodeURIComponent(q)}?page=${p}` : `/search/videos/${encodeURIComponent(q)}`,
         p > 1 ? `/page/${p}/?s=${encodeURIComponent(q)}` : `/?s=${encodeURIComponent(q)}`,
-        `/search/${encodeURIComponent(q)}?page=${p}`,
-        `/search/videos/${encodeURIComponent(q)}?page=${p}`,
       ];
       for (const sp of searchPaths) {
         try {
-          const { doc } = await read(this, sp);
-          const res = parseVideos(doc, p);
+          const { doc } = await read(this, site, sp);
+          const res = parseVideos(site, doc, p);
           if (res.items.length) return res;
         } catch (err) {
           if (err.code === 'CONFIRM_REQUIRED' || err.code === 'NETWORK') throw err;
@@ -204,15 +228,16 @@
       return { items: [], page: p, hasNext: false };
     },
     async detail(value) {
-      const vp = identify(value);
-      const path = `/${vp.replace(/^\//, '')}`;
-      const { doc, html } = await read(this, path);
-      const title = text(doc, 'h1, .entry-title, .panel-title, .video-title') || `JavHD #${vp}`;
-      const poster = doc.querySelector('video[poster]')?.getAttribute('poster')
-        || doc.querySelector('meta[property="og:image"]')?.getAttribute('content') || '';
-      const actors = [...doc.querySelectorAll('a[href*="/actor/"], a[href*="/pornstar/"], a[href*="/model/"], a[href*="/actress/"]')].map(a => Park.html.text(a)).filter(Boolean);
-      const tags = [...doc.querySelectorAll('a[href*="/tag/"], a[href*="/category/"], a[href*="/search/"], .tag')].map(a => Park.html.text(a)).filter(Boolean);
-      const desc = text(doc, '.video-description, #video-desc, .entry-content p, .description') || '';
+      const site = selectedSite(this);
+      const vp = identify(this, value);
+      const path = `/${vp.replace(/^\//, '')}/`;
+      const { doc, html } = await read(this, site, path);
+      const title = text(doc, 'h1, .headline h1, .video-title, .entry-title') || `JavHD #${vp}`;
+      const poster = doc.querySelector('meta[property="og:image"]')?.getAttribute('content')
+        || doc.querySelector('video[poster]')?.getAttribute('poster') || '';
+      const actors = [...doc.querySelectorAll('a[href*="/pornstar/"], a[href*="/actor/"], a[href*="/model/"]')].map(a => Park.html.text(a)).filter(Boolean);
+      const tags = [...doc.querySelectorAll('a[href*="/tag/"], a[href*="/tags/"], a[href*="/category/"], .tag')].map(a => Park.html.text(a)).filter(Boolean);
+      const desc = text(doc, '.description, .video-description, #video-desc') || '';
 
       const streamUrls = [];
       const seenUrl = new Set();
@@ -227,7 +252,7 @@
       for (const src of doc.querySelectorAll('video source[src]')) {
         addStream(src.getAttribute('label') || src.getAttribute('title') || 'MP4', src.getAttribute('src'));
       }
-      const sourceMatches = html.matchAll(/(?:file|src|video_url)\s*[:=]\s*['"](https?:[^'"]+\.(?:mp4|m3u8)[^'"]*)['"]/gi);
+      const sourceMatches = html.matchAll(/(?:video_(?:alt_)?url(?:\d+)?|file|src)\s*[:=]\s*['"](https?:[^'"]+\.(?:mp4|m3u8)[^'"]*)['"]/gi);
       for (const m of sourceMatches) {
         const u = m[1];
         const qMatch = u.match(/(\d{3,4}p)/i);
@@ -246,12 +271,12 @@
 
       const episodes = streamUrls.length
         ? streamUrls.map((s, idx) => ({ id: String(idx + 1), title: s.label, url: s.url }))
-        : [{ id: '1', title: 'Watch Video', url: HOME + path }];
+        : [{ id: '1', title: 'Watch Video', url: site.home + path }];
 
       return {
         id: 'jhd-' + vp,
         title,
-        url: HOME + path,
+        url: site.home + path,
         language: 'ja',
         mediaKind: 'video',
         cover: poster.startsWith('//') ? 'https:' + poster : poster,
@@ -267,12 +292,13 @@
       };
     },
     async videoSource(value, episodeId) {
+      const site = selectedSite(this);
       const info = await this.detail(value);
       const target = info.episodes.find(e => e.id === String(episodeId)) || info.episodes[0];
       if (!target?.url) throw Park.error('PARSE', 'Video stream not found');
       return {
         url: target.url,
-        headers: { Referer: HOME + '/' },
+        headers: { Referer: site.home + '/' },
       };
     },
     async textChapter(value) {
