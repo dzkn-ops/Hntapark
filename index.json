@@ -1,0 +1,91 @@
+{
+  "name": "HentaiPark 第三方小说站点",
+  "apiVersion": 2,
+  "baseUrl": "https://raw.githubusercontent.com/dzkn-ops/Hntapark/main/",
+  "sources": [
+    {
+      "key": "mumu",
+      "name": "目目小说",
+      "version": "0.1.10",
+      "minAppVersion": "0.9.2",
+      "type": "novel",
+      "category": "novel",
+      "description": "中文小说，支持推荐、分类筛选、搜索和分章阅读",
+      "file": "mumu.js",
+      "apiVersion": 2,
+      "sha256": "84aa612dadcd05a0c50fb2d960fa727d0c53319f5edd3b96cd51c025223f3b00"
+    },
+    {
+      "key": "diyibanzhu",
+      "name": "第一版主",
+      "version": "0.1.0",
+      "minAppVersion": "0.9.2",
+      "type": "novel",
+      "category": "novel",
+      "description": "第一版主移动版，支持书库、搜索、分章阅读和追更",
+      "file": "diyibanzhu.js",
+      "apiVersion": 2,
+      "sha256": "db660e1ef37cd2de75bdf026ea034655b8ce6886e25b17ec85dc47e50325419b"
+    },
+    {
+      "key": "f95zone",
+      "name": "F95zone",
+      "version": "0.1.0",
+      "minAppVersion": "0.9.2",
+      "type": "novel",
+      "category": "novel",
+      "description": "F95zone adult games and visual novels portal",
+      "file": "f95zone.js",
+      "apiVersion": 2,
+      "sha256": "2832e55f087e041f55c7fc630b443aae5e8b364a2df3c5d4717cc3b8571274bc"
+    },
+    {
+      "key": "ryuugames",
+      "name": "RyuuGames",
+      "version": "0.1.0",
+      "minAppVersion": "0.9.2",
+      "type": "novel",
+      "category": "novel",
+      "description": "RyuuGames Visual Novel & Eroge Downloads",
+      "file": "ryuugames.js",
+      "apiVersion": 2,
+      "sha256": "73e88a569b03bbff845bd4504be7d9d927a6692c80bdd9c18beb6b21812814c9"
+    },
+    {
+      "key": "tokyomotion",
+      "name": "TokyoMotion",
+      "version": "0.1.0",
+      "minAppVersion": "0.9.2",
+      "type": "video",
+      "category": "video",
+      "description": "TokyoMotion Video Streaming & Search",
+      "file": "tokyomotion.js",
+      "apiVersion": 2,
+      "sha256": "64469f8180c01c6c99687ee0c1feb8b6ea352642ce11252e68bc1bab619da279"
+    },
+    {
+      "key": "rule34video",
+      "name": "Rule34Video",
+      "version": "0.1.0",
+      "minAppVersion": "0.9.2",
+      "type": "video",
+      "category": "video",
+      "description": "Rule34Video 3D & Hentai Video Streaming",
+      "file": "rule34video.js",
+      "apiVersion": 2,
+      "sha256": "644c5907c2a1ba2f28914ae534907b2ca60565dabe99826533c5668f6560ef4f"
+    },
+    {
+      "key": "javgg",
+      "name": "JavGG",
+      "version": "0.1.2",
+      "minAppVersion": "0.9.2",
+      "type": "video",
+      "category": "video",
+      "description": "JavGG JAV Streaming & Search",
+      "file": "javgg.js",
+      "apiVersion": 2,
+      "sha256": "e4f450abcbde236ce6050551c4883bfdb29af8027d8247be8e05b995b47fd5b5"
+    }
+  ]
+}
