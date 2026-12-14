@@ -1,14 +1,27 @@
 # HentaiPark 第三方站点插件
 
-## 安装目目小说
+## 安装小说插件
 
-在 HentaiPark 打开「我的 → 站点 → 添加站点」，粘贴以下仓库地址，点击「预览」，选择「目目小说」，核对域名后安装并启用。
+在 HentaiPark 打开「我的 → 站点 → 添加站点」，粘贴以下仓库地址，点击「预览」，选择「目目小说」或「第一版主」，核对域名后安装并启用。两个插件可同时安装，不需要卸载原站点。
 
 ```text
 https://raw.githubusercontent.com/enenZs/HentaiPark-Sources/main/index.json
 ```
 
-也可以直接添加 [mumu.js 脚本直链](https://raw.githubusercontent.com/enenZs/HentaiPark-Sources/main/mumu.js)。推荐使用仓库地址，客户端可根据索引中的 SHA-256 校验脚本。
+推荐使用仓库地址，客户端可根据索引中的 SHA-256 校验脚本。
+
+## 第一版主 0.1.0（试用）
+
+独立插件 `diyibanzhu.js`，使用 `diyibanzhu` 标识，与目目小说分开保存收藏、进度和站点设置。支持推荐、最新、总人气、月人气、新书、字数榜、关键词搜索、分章阅读、关联作品及更新订阅。搜索可限定标题、最低字数和排除词。
+
+- 默认入口为 [m.diyibanzhu.me](https://m.diyibanzhu.me/)。本地直接访问时遇到 Cloudflare 验证，尚未验证主域名通过验证后的页面结构。出现提示时通过应用内的站点验证入口手动确认，再返回重试。
+- 可在「第一版主 → ⋯ → 站点设置 → 访问入口」手动选择[发布页](https://www.quan--er.com/)列出的 [m.05banzhu.com](https://m.05banzhu.com/)。此入口已用于测试移动网页。不会在两个域名间自动切换，也不会把搜索同时发往两个站点。
+- 作品标识区分入口。切换设置只改变新浏览和新搜索所用站点，已收藏作品及连载订阅仍使用原入口。即使两站数字编号相同，也不合并作品或阅读进度。建议用完整的 HTTPS 详情页链接添加作品订阅。
+- 验证、后台检查、系统通知等由客户端提供。只读取公开内容，不提供账号或付费解锁。原站没有真实封面时使用文字封面。
+
+## 目目小说 0.1.10
+
+以下设置仅用于 `mumu.js`，与第一版主的入口设置无关。可单独使用 [mumu.js 脚本直链](https://raw.githubusercontent.com/enenZs/HentaiPark-Sources/main/mumu.js)。
 
 ## 订阅与追更
 
