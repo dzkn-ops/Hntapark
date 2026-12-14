@@ -101,12 +101,18 @@
       timeout: 25000,
     });
     const html = response.body || '';
+    const status = response.status || 0;
+    const pageTitle = (html.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1] || '').trim();
     if (response.headers['cf-mitigated'] === 'challenge' || /_cf_chl_opt\s*=|<title>Just a moment/i.test(html.slice(0, 65536))) {
       throw Park.error('CONFIRM_REQUIRED', 'Cloudflare verification required', { url: site.home + '/' });
     }
-    source.http.ensureOk(response);
-    if (!html.trim()) throw Park.error('NETWORK', 'Empty response');
-    return { doc: Park.html.parse(html), html };
+    return {
+      doc: html.trim() ? Park.html.parse(html) : null,
+      html,
+      status,
+      pageTitle,
+      finalUrl: response.url || url.href,
+    };
   }
 
   function extractCover(container) {
@@ -128,52 +134,53 @@
   }
 
   function parseVideos(site, doc, html, page) {
-    const links = [...doc.querySelectorAll('a[href]')];
     const items = [];
     const seen = new Set();
 
-    for (const link of links) {
-      const vp = extractId(site, link.getAttribute('href'));
-      if (!vp) continue;
-      const numericId = vp.split('/')[0];
-      if (seen.has(numericId)) continue;
+    if (doc) {
+      const links = [...doc.querySelectorAll('a[href]')];
+      for (const link of links) {
+        const vp = extractId(site, link.getAttribute('href'));
+        if (!vp) continue;
+        const numericId = vp.split('/')[0];
+        if (seen.has(numericId)) continue;
 
-      const container = link.closest('.well, .item, .thumb, .video-item, article, .col-sm-6, .col-md-4, .col-md-3, .col-xs-6, li, div') || link;
-      const cover = extractCover(container);
-      const img = container.querySelector('img');
+        const container = link.closest('.well, .item, .thumb, .video-item, article, .col-sm-6, .col-md-4, .col-md-3, .col-xs-6, li, div') || link;
+        const cover = extractCover(container);
+        const img = container.querySelector('img');
 
-      let title = link.getAttribute('title')?.trim()
-        || img?.getAttribute('alt')?.trim()
-        || text(container, '.video-title, .title, h2, h3, h4, h5, strong')
-        || Park.html.text(link);
+        let title = link.getAttribute('title')?.trim()
+          || img?.getAttribute('alt')?.trim()
+          || text(container, '.video-title, .title, h2, h3, h4, h5, strong')
+          || Park.html.text(link);
 
-      if (!title || title.length < 3) {
-        const slugPart = vp.split('/')[1] || vp;
-        title = slugPart.replace(/-/g, ' ').trim();
+        if (!title || title.length < 3) {
+          const slugPart = vp.split('/')[1] || vp;
+          title = slugPart.replace(/-/g, ' ').trim();
+        }
+        if (!title || title.length < 2) continue;
+
+        seen.add(numericId);
+        const duration = text(container, '.duration, .video-duration, .time');
+        const views = text(container, '.video-views, .views');
+        const added = text(container, '.video-added, .added, time');
+
+        items.push({
+          id: 'jhd-' + vp,
+          title,
+          cover,
+          language: 'ja',
+          mediaKind: 'video',
+          authors: [],
+          category: 'JAV',
+          badge: duration,
+          uploaded: added,
+          subtitle: [duration, views, added].filter(Boolean).join(' · '),
+          tags: [],
+        });
       }
-      if (!title || title.length < 2) continue;
-
-      seen.add(numericId);
-      const duration = text(container, '.duration, .video-duration, .time');
-      const views = text(container, '.video-views, .views');
-      const added = text(container, '.video-added, .added, time');
-
-      items.push({
-        id: 'jhd-' + vp,
-        title,
-        cover,
-        language: 'ja',
-        mediaKind: 'video',
-        authors: [],
-        category: 'JAV',
-        badge: duration,
-        uploaded: added,
-        subtitle: [duration, views, added].filter(Boolean).join(' · '),
-        tags: [],
-      });
     }
 
-    // Fallback regex langsung dari HTML jika DOM parser melewatkan tag <a>
     if (!items.length && html) {
       const rx = /href=["'](?:https?:\/\/(?:www\.)?javhdz?\.today)?\/(\d{3,12}\/[a-zA-Z0-9._-]+)\/?["']/gi;
       for (const m of html.matchAll(rx)) {
@@ -198,7 +205,7 @@
       }
     }
 
-    const next = doc.querySelector('.pagination a.next, .pagination .next a, a.next, .pagination li.active + li a, a.prevnext');
+    const next = doc?.querySelector('.pagination a.next, .pagination .next a, a.next, .pagination li.active + li a, a.prevnext');
     return {
       items,
       page,
@@ -209,7 +216,7 @@
   Park.register({
     key: 'javhdtoday',
     name: 'JavHD.today',
-    version: '0.1.4',
+    version: '0.1.5',
     minAppVersion: '0.9.2',
     type: 'video',
     category: 'video',
@@ -247,28 +254,54 @@
       const site = selectedSite(this);
       const feedObj = feeds.find(f => f.key === key) || feeds[0];
       const p = Number(page) || 1;
-      let lastErr;
-      for (const basePath of feedObj.paths) {
-        try {
-          let path;
-          if (basePath === '/') {
-            path = p > 1 ? `/page/${p}/` : '/';
-          } else if (basePath.includes('?')) {
-            path = p > 1 ? `${basePath}&page=${p}` : basePath;
-          } else {
-            const cleanBase = basePath.replace(/\/$/, '');
-            path = p > 1 ? `${cleanBase}/page/${p}/` : `${cleanBase}/`;
+      const diag = [];
+
+      const sitesToTry = [site, ...sites.filter(s => s.key !== site.key)];
+      for (const targetSite of sitesToTry) {
+        for (const basePath of feedObj.paths) {
+          try {
+            let path;
+            if (basePath === '/') {
+              path = p > 1 ? `/page/${p}/` : '/';
+            } else if (basePath.includes('?')) {
+              path = p > 1 ? `${basePath}&page=${p}` : basePath;
+            } else {
+              const cleanBase = basePath.replace(/\/$/, '');
+              path = p > 1 ? `${cleanBase}/page/${p}/` : `${cleanBase}/`;
+            }
+            const resRead = await read(this, targetSite, path);
+            const parsed = parseVideos(targetSite, resRead.doc, resRead.html, p);
+            if (parsed.items.length) return parsed;
+            const linkCount = resRead.doc ? resRead.doc.querySelectorAll('a[href]').length : 0;
+            diag.push(`${targetSite.domain}${path} -> HTTP ${resRead.status} | Title: "${resRead.pageTitle || 'empty'}" | Links: ${linkCount} | Len: ${resRead.html.length}`);
+          } catch (err) {
+            if (err.code === 'CONFIRM_REQUIRED') throw err;
+            diag.push(`${targetSite.domain}${basePath} -> ERR: ${err.message || err}`);
           }
-          const { doc, html } = await read(this, site, path);
-          const res = parseVideos(site, doc, html, p);
-          if (res.items.length) return res;
-        } catch (err) {
-          lastErr = err;
-          if (err.code === 'CONFIRM_REQUIRED') throw err;
         }
       }
-      if (lastErr) throw lastErr;
-      throw Park.error('PARSE', 'Cannot read list');
+
+      // Tampilkan hasil diagnosa langsung di daftar agar terlihat jelas apa yang diterima aplikasi
+      return {
+        items: [
+          {
+            id: 'jhd-diag',
+            title: `[DIAG v0.1.5] ${diag[0] || 'No response'}`,
+            cover: '',
+            language: 'id',
+            mediaKind: 'video',
+            authors: ['Debug'],
+            category: 'Diagnostic',
+            badge: 'DEBUG',
+            uploaded: '',
+            subtitle: diag.slice(1, 3).join(' || ') || 'Ketuk untuk lihat detail HTML',
+            tags: ['debug'],
+            _diagText: diag.join('\n'),
+          },
+        ],
+        page: 1,
+        hasNext: false,
+      };
     },
     async search({ keyword, page = 1 }) {
       const site = selectedSite(this);
@@ -295,13 +328,35 @@
     async detail(value) {
       const site = selectedSite(this);
       const vp = identify(this, value);
+      if (vp === 'diag') {
+        const resRead = await read(this, site, '/');
+        const snippet = resRead.html.replace(/\s+/g, ' ').slice(0, 1500);
+        return {
+          id: 'jhd-diag',
+          title: `Diagnostic v0.1.5 (HTTP ${resRead.status})`,
+          url: resRead.finalUrl,
+          language: 'id',
+          mediaKind: 'video',
+          cover: '',
+          authors: [],
+          category: 'Diagnostic',
+          tags: [],
+          uploaded: '',
+          subtitle: resRead.pageTitle,
+          description: `URL: ${resRead.finalUrl}\nTitle: ${resRead.pageTitle}\nHTML Length: ${resRead.html.length}\n\nSnippet:\n${snippet}`,
+          chapters: [{ id: '1', title: 'Diagnostic Info', url: site.home + '/' }],
+          episodes: [{ id: '1', title: 'Diagnostic Info', url: site.home + '/' }],
+          related: [],
+        };
+      }
+
       const path = `/${vp.replace(/^\//, '')}/`;
       const { doc, html } = await read(this, site, path);
       const title = text(doc, 'h1, .headline h1, .video-title, .entry-title') || `JavHD #${vp}`;
-      const poster = doc.querySelector('meta[property="og:image"]')?.getAttribute('content')
-        || doc.querySelector('video[poster]')?.getAttribute('poster') || '';
-      const actors = [...doc.querySelectorAll('a[href*="/pornstar/"], a[href*="/actor/"], a[href*="/model/"]')].map(a => Park.html.text(a)).filter(Boolean);
-      const tags = [...doc.querySelectorAll('a[href*="/tag/"], a[href*="/tags/"], a[href*="/category/"], .tag')].map(a => Park.html.text(a)).filter(Boolean);
+      const poster = doc?.querySelector('meta[property="og:image"]')?.getAttribute('content')
+        || doc?.querySelector('video[poster]')?.getAttribute('poster') || '';
+      const actors = [...(doc?.querySelectorAll('a[href*="/pornstar/"], a[href*="/actor/"], a[href*="/model/"]') || [])].map(a => Park.html.text(a)).filter(Boolean);
+      const tags = [...(doc?.querySelectorAll('a[href*="/tag/"], a[href*="/tags/"], a[href*="/category/"], .tag') || [])].map(a => Park.html.text(a)).filter(Boolean);
       const desc = text(doc, '.description, .video-description, #video-desc') || '';
 
       const streamUrls = [];
@@ -314,7 +369,7 @@
         streamUrls.push({ label, url: clean });
       };
 
-      for (const src of doc.querySelectorAll('video source[src]')) {
+      for (const src of (doc?.querySelectorAll('video source[src]') || [])) {
         addStream(src.getAttribute('label') || src.getAttribute('title') || 'MP4', src.getAttribute('src'));
       }
       const sourceMatches = html.matchAll(/(?:video_(?:alt_)?url(?:\d+)?|file|src)\s*[:=]\s*['"](https?:[^'"]+\.(?:mp4|m3u8)[^'"]*)['"]/gi);
@@ -329,7 +384,7 @@
           addStream(u.includes('.m3u8') ? 'HLS' : 'MP4', u);
         }
       }
-      const iframeSrc = doc.querySelector('iframe[src*="embed"], iframe[src*="player"], .player iframe, iframe[allowfullscreen]')?.getAttribute('src');
+      const iframeSrc = doc?.querySelector('iframe[src*="embed"], iframe[src*="player"], .player iframe, iframe[allowfullscreen]')?.getAttribute('src');
       if (!streamUrls.length && iframeSrc) {
         addStream('Embed Player', iframeSrc.startsWith('//') ? 'https:' + iframeSrc : iframeSrc);
       }
