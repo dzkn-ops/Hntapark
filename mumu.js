@@ -4,41 +4,52 @@
   const domains = Array.from({ length: 9 }, (_, index) => `mumu${String(index + 1).repeat(6)}.com`);
   const defaultDomain = domains[2];
   const originFor = domain => `https://www.${domain}`;
+  const probeTimeout = 3000;
+  const cacheMinutes = [10, 30, 60, 360];
+  const cacheLabels = ['10 分钟', '30 分钟', '60 分钟', '6 小时'];
   const NUMBER = /^[1-9]\d{0,11}$/;
   const categories = ['全部', '玄幻奇幻', '仙侠武侠', '都市言情', '穿越历史', '科幻灵异', '藏经阁', '其他类别'];
   const sorts = ['monthvisit', 'allvisit', 'lastupdate', 'postdate', 'size'];
   const description = '中文小说，支持推荐、分类筛选、搜索和分章阅读';
   const labels = ['目目小说', description, ...categories.slice(1), '状态', '连载中', '已完本', '月人气', '总人气', '新书', '字数',
-    '关键词包含 GBK 不支持的字符', '列表解析失败', '分页解析失败', '小说目录为空或受限', '请先登录', '访问线路', '自动选择'];
+    '关键词包含 GBK 不支持的字符', '列表解析失败', '分页解析失败', '小说目录为空或受限', '请先登录', '访问线路',
+    '自动测速（推荐）', '自动故障切换', '测速缓存时间', ...cacheLabels];
   const translations = {
     'zh-Hant': ['目目小說', '中文小說，支援推薦、分類篩選、搜尋和分章閱讀',
       '玄幻奇幻', '仙俠武俠', '都市言情', '穿越歷史', '科幻靈異', '藏經閣', '其他類別',
       '狀態', '連載中', '已完本', '月人氣', '總人氣', '新書', '字數',
-      '關鍵詞含有 GBK 不支援的字元', '清單解析失敗', '分頁解析失敗', '小說目錄為空或受限', '請先登入', '存取線路', '自動選擇'],
+      '關鍵詞含有 GBK 不支援的字元', '清單解析失敗', '分頁解析失敗', '小說目錄為空或受限', '請先登入', '存取線路',
+      '自動測速（推薦）', '自動故障切換', '測速快取時間', '10 分鐘', '30 分鐘', '60 分鐘', '6 小時'],
     en: ['Mumu Novels', 'Chinese novels with recommendations, filters, search and chapter reading',
       'Fantasy', 'Martial arts', 'Urban romance', 'History & time travel', 'Sci-fi & supernatural', 'Archives', 'Other',
       'Status', 'Ongoing', 'Completed', 'Monthly hits', 'All-time hits', 'New books', 'Word count',
-      'The query contains characters not supported by GBK', 'Cannot read the list', 'Cannot read page numbers', 'Chapter list empty or restricted', 'Sign in first', 'Mirror', 'Automatic'],
+      'The query contains characters not supported by GBK', 'Cannot read the list', 'Cannot read page numbers', 'Chapter list empty or restricted', 'Sign in first', 'Mirror',
+      'Fastest mirror (recommended)', 'Automatic failover', 'Speed test cache duration', '10 minutes', '30 minutes', '60 minutes', '6 hours'],
     ja: ['目目小説', '中国語小説のおすすめ、絞り込み、検索、章別閲覧',
       'ファンタジー', '仙侠・武侠', '現代恋愛', '歴史・転生', 'SF・怪奇', '蔵書', 'その他',
       '状態', '連載中', '完結', '月間人気', '累計人気', '新刊', '文字数',
-      'GBK 非対応の文字が含まれています', '一覧を解析できません', 'ページ番号を解析できません', '目次が空か制限されています', 'ログインしてください', '接続先', '自動選択'],
+      'GBK 非対応の文字が含まれています', '一覧を解析できません', 'ページ番号を解析できません', '目次が空か制限されています', 'ログインしてください', '接続先',
+      '速度測定で選択（推奨）', '障害時に自動切替', '測定結果の保存期間', '10 分', '30 分', '60 分', '6 時間'],
     ko: ['무무 소설', '추천, 필터, 검색 및 회차별 읽기를 지원하는 중국어 소설',
       '판타지', '무협', '현대 로맨스', '역사와 시간 여행', 'SF와 초자연', '서고', '기타',
       '상태', '연재 중', '완결', '월간 인기', '누적 인기', '신작', '글자 수',
-      'GBK가 지원하지 않는 문자가 있습니다', '목록 분석 실패', '페이지 분석 실패', '목차가 비었거나 제한됨', '먼저 로그인하세요', '접속 서버', '자동 선택'],
+      'GBK가 지원하지 않는 문자가 있습니다', '목록 분석 실패', '페이지 분석 실패', '목차가 비었거나 제한됨', '먼저 로그인하세요', '접속 서버',
+      '자동 속도 측정(권장)', '장애 시 자동 전환', '속도 측정 캐시 시간', '10분', '30분', '60분', '6시간'],
     es: ['Novelas Mumu', 'Novelas en chino con recomendaciones, filtros, búsqueda y lectura por capítulos',
       'Fantasía', 'Artes marciales', 'Romance urbano', 'Historia y viajes en el tiempo', 'Ciencia ficción y misterio', 'Archivo', 'Otros',
       'Estado', 'En curso', 'Finalizado', 'Visitas del mes', 'Visitas totales', 'Novedades', 'Palabras',
-      'La búsqueda incluye caracteres no compatibles con GBK', 'No se pudo leer la lista', 'Error de paginación', 'Índice vacío o restringido', 'Inicia sesión primero', 'Servidor', 'Automático'],
+      'La búsqueda incluye caracteres no compatibles con GBK', 'No se pudo leer la lista', 'Error de paginación', 'Índice vacío o restringido', 'Inicia sesión primero', 'Servidor',
+      'Servidor más rápido (recomendado)', 'Cambio automático en caso de fallo', 'Duración de la caché de velocidad', '10 minutos', '30 minutos', '60 minutos', '6 horas'],
     ru: ['Романы Mumu', 'Китайские романы с рекомендациями, фильтрами, поиском и чтением по главам',
       'Фэнтези', 'Боевые искусства', 'Городская романтика', 'История и путешествия во времени', 'Фантастика и мистика', 'Архив', 'Прочее',
       'Статус', 'Выходит', 'Завершено', 'За месяц', 'За всё время', 'Новинки', 'Объём',
-      'Запрос содержит символы вне GBK', 'Ошибка чтения списка', 'Ошибка разбора страниц', 'Оглавление пусто или недоступно', 'Сначала войдите', 'Зеркало', 'Автовыбор'],
+      'Запрос содержит символы вне GBK', 'Ошибка чтения списка', 'Ошибка разбора страниц', 'Оглавление пусто или недоступно', 'Сначала войдите', 'Зеркало',
+      'Самое быстрое зеркало (рекомендуется)', 'Автопереход при сбое', 'Срок хранения замеров', '10 минут', '30 минут', '60 минут', '6 часов'],
     ar: ['روايات مومو', 'روايات صينية مع توصيات وتصفية وبحث وقراءة حسب الفصل',
       'فانتازيا', 'فنون قتالية', 'رومانسية معاصرة', 'تاريخ وسفر عبر الزمن', 'خيال علمي وظواهر خارقة', 'الأرشيف', 'أخرى',
       'الحالة', 'مستمرة', 'مكتملة', 'زيارات الشهر', 'إجمالي الزيارات', 'كتب جديدة', 'عدد الكلمات',
-      'يحتوي البحث على أحرف لا يدعمها GBK', 'تعذرت قراءة القائمة', 'تعذرت قراءة أرقام الصفحات', 'الفهرس فارغ أو مقيّد', 'سجل الدخول أولاً', 'الخادم', 'اختيار تلقائي'],
+      'يحتوي البحث على أحرف لا يدعمها GBK', 'تعذرت قراءة القائمة', 'تعذرت قراءة أرقام الصفحات', 'الفهرس فارغ أو مقيّد', 'سجل الدخول أولاً', 'الخادم',
+      'أسرع خادم (موصى به)', 'تبديل تلقائي عند الفشل', 'مدة حفظ نتائج السرعة', '10 دقائق', '30 دقيقة', '60 دقيقة', '6 ساعات'],
   };
   const options = [
     { key: 'category', label: '分类', type: 'select', default: '0',
@@ -100,39 +111,82 @@
     return ['DNS', 'CONNECTION', 'CONNECT_TIMEOUT', 'RECEIVE_TIMEOUT', 'SEND_TIMEOUT', 'NETWORK'].includes(reason);
   }
 
-  function routed(load) {
-    return async function (...args) {
-      const selected = this.config.mirror;
-      const automatic = selected === 'auto';
-      if (!automatic && !domains.includes(selected)) throw Park.error('CONFIG', '筛选参数无效');
-      const saved = this.store.get('lastMirror');
-      const preferred = domains.includes(saved) ? saved : defaultDomain;
-      const candidates = automatic ? [preferred, ...domains.filter(domain => domain !== preferred)] : [selected];
-      for (const [index, domain] of candidates.entries()) {
-        const origin = originFor(domain);
-        let requested = false;
-        let failure;
-        const read = async (path, body) => {
-          if (failure) throw failure;
-          requested = true;
-          try {
-            return await documentAt(this, origin, path, body);
-          } catch (error) {
-            failure = error;
-            throw error;
-          }
-        };
-        try {
-          const result = await load(read, origin, ...args);
-          if (automatic && requested && this.store.get('lastMirror') === saved && saved !== domain) {
-            this.store.set('lastMirror', domain);
-          }
-          return result;
-        } catch (error) {
-          if (index === candidates.length - 1 || !canSwitch(error)) throw error;
+  let pendingTest;
+
+  async function measureMirrors(source) {
+    let cancelled = false;
+    const results = await Park.utils.mapLimit(domains, 3, async domain => {
+      if (cancelled) return null;
+      const start = Date.now();
+      try {
+        const doc = await documentAt(source, originFor(domain), '/', undefined, probeTimeout);
+        const elapsed = Date.now() - start;
+        if (elapsed < 0 || elapsed > probeTimeout) return { domain, retry: true };
+        return { domain, elapsed, home: recommended(doc) };
+      } catch (error) {
+        if (error.code === 'CANCELLED') {
+          cancelled = true;
+          throw error;
         }
+        return canSwitch(error) ? { domain, retry: true } : null;
       }
-    };
+    });
+    const valid = results.filter(result => result?.home).sort((left, right) => left.elapsed - right.elapsed);
+    const order = valid.map(result => result.domain);
+    if (order.length) order.push(...results.filter(result => result?.retry).map(result => result.domain));
+    const ranking = { checkedAt: Date.now(), order };
+    source.store.set('mirrorRanking', ranking);
+    return { ranking, home: valid[0]?.home };
+  }
+
+  async function fastestMirrors(source) {
+    const ranking = source.store.get('mirrorRanking');
+    const minutes = Number(source.config.speedCacheMinutes);
+    if (Array.isArray(ranking?.order) && ranking.order.every(domain => domains.includes(domain)) &&
+        new Set(ranking.order).size === ranking.order.length && Number.isSafeInteger(ranking.checkedAt)) {
+      const age = Date.now() - ranking.checkedAt;
+      const ttl = ranking.order.length ? (cacheMinutes.includes(minutes) ? minutes : 30) : 1;
+      if (age >= 0 && age < ttl * 60000) return { ranking };
+    }
+    if (!pendingTest) pendingTest = measureMirrors(source).finally(() => { pendingTest = null; });
+    return pendingTest;
+  }
+
+  async function withMirror(source, load) {
+    const selected = source.config.mirror;
+    const automatic = selected === 'auto' || selected === 'speed';
+    if (!automatic && !domains.includes(selected)) throw Park.error('CONFIG', '筛选参数无效');
+    const { ranking, home } = selected === 'speed' ? await fastestMirrors(source) : {};
+    const saved = source.store.get('lastMirror');
+    const preferred = domains.includes(saved) ? saved : defaultDomain;
+    const fallback = [preferred, ...domains.filter(domain => domain !== preferred)];
+    const candidates = !automatic ? [selected] : ranking?.order.length ? ranking.order : fallback;
+    for (const [index, domain] of candidates.entries()) {
+      const origin = originFor(domain);
+      let failure;
+      const read = async (path, body) => {
+        if (failure) throw failure;
+        try {
+          return await documentAt(source, origin, path, body);
+        } catch (error) {
+          failure = error;
+          throw error;
+        }
+      };
+      try {
+        const result = await load(read, origin, index === 0 ? home : undefined);
+        if (automatic && source.store.get('lastMirror') === saved && saved !== domain) {
+          source.store.set('lastMirror', domain);
+        }
+        if (index && ranking?.order.length && source.store.get('mirrorRanking') === ranking) {
+          const order = [...candidates.slice(index), ...candidates.slice(0, index)];
+          source.store.set('mirrorRanking', { checkedAt: ranking.checkedAt, order });
+        }
+        return result;
+      } catch (error) {
+        if (index === candidates.length - 1 || !canSwitch(error)) throw error;
+      }
+    }
   }
 
   function decodePage(raw, encoding) {
@@ -164,12 +218,12 @@
     });
   }
 
-  async function documentAt(source, origin, path, body) {
+  async function documentAt(source, origin, path, body, timeout = 10000) {
     const url = origin + path;
     const headers = { Referer: origin + '/' };
     if (body) Object.assign(headers, { 'Content-Type': 'application/x-www-form-urlencoded', Origin: origin });
     const response = await source.http.request({
-      url, headers, responseType: 'base64', followRedirects: false, timeout: 10000,
+      url, headers, responseType: 'base64', followRedirects: false, timeout,
       ...(body ? { method: 'POST', body, readOnly: true } : {}),
     });
     if (response.url && response.url !== url) throw Park.error('BLOCKED', '访问受限');
@@ -179,6 +233,7 @@
       throw Park.error('CONFIRM_REQUIRED', '站点验证暂未完成', { url: origin + '/' });
     }
     source.http.ensureOk(response);
+    if (response.status !== 200) throw Park.error('HTTP', 'HTTP {status}', { status: response.status, params: { status: response.status } });
     return Park.html.parse(html.replace(/<img\b[^>]*\bsrc=["']\/toimg\/data\/(\d+)\.png["'][^>]*>/gi,
       (_, code) => glyphs[code] || '□'));
   }
@@ -287,14 +342,20 @@
   }
 
   Park.register({
-    key: 'mumu', name: '目目小说', version: '0.1.6', minAppVersion: '0.9.2',
+    key: 'mumu', name: '目目小说', version: '0.1.8', minAppVersion: '0.9.2',
     type: 'novel', category: 'novel', language: 'zh', color: '#30795C',
     description,
     i18n: Object.fromEntries(Object.entries(translations).map(([locale, values]) =>
       [locale, Object.fromEntries(labels.map((label, index) => [label, values[index]]))])),
     homepage: originFor(defaultDomain), domains,
-    settings: [{ key: 'mirror', label: '访问线路', type: 'select', default: 'auto',
-      values: [{ value: 'auto', label: '自动选择' }, ...domains.map(value => ({ value, label: 'www.' + value }))] }],
+    settings: [
+      { key: 'mirror', label: '访问线路', type: 'select', default: 'speed', values: [
+        { value: 'speed', label: '自动测速（推荐）' }, { value: 'auto', label: '自动故障切换' },
+        ...domains.map(value => ({ value, label: 'www.' + value })),
+      ] },
+      { key: 'speedCacheMinutes', label: '测速缓存时间', type: 'select', default: '30',
+        values: cacheMinutes.map((minutes, index) => ({ value: String(minutes), label: cacheLabels[index] })) },
+    ],
     network: { mode: 'native', headers: {
       'User-Agent': 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36',
     } },
@@ -305,73 +366,79 @@
       key, label: ['月人气', '总人气', '最新', '新书', '字数'][index], options,
     }))],
 
-    feed: routed(async (read, origin, key, { page = 1, options = {} } = {}) => {
-      if (key === 'recommended') return recommended(await read('/'));
+    async feed(key, { page = 1, options = {} } = {}) {
+      if (key === 'recommended') return withMirror(this, async (read, origin, home) => home || recommended(await read('/')));
       const category = String(options.category ?? '0');
       const status = String(options.status ?? '0');
       if (!sorts.includes(key) || !/^[0-7]$/.test(category) || !/^[0-2]$/.test(status) || !NUMBER.test(String(page))) {
         throw Park.error('CONFIG', '筛选参数无效');
       }
-      const doc = await read(`/shuku/${category}-${key}-${status}-${page}.html`);
-      return listing(doc, Number(page), category === '0' ? '' : categories[category]);
-    }),
+      return withMirror(this, async read => {
+        const doc = await read(`/shuku/${category}-${key}-${status}-${page}.html`);
+        return listing(doc, Number(page), category === '0' ? '' : categories[category]);
+      });
+    },
 
-    search: routed(async (read, origin, { keyword, page = 1 }) => {
+    async search({ keyword, page = 1 }) {
       const query = String(keyword || '').trim();
       if (!query) return { items: [], page, hasNext: false };
       if (!NUMBER.test(String(page))) throw Park.error('CONFIG', '筛选参数无效');
-      const doc = await read('/s.php', `objectType=2&type=articlename&s=${encodeKeyword(query)}&page=${page}`);
-      return listing(doc, Number(page), '', true);
-    }),
+      const body = `objectType=2&type=articlename&s=${encodeKeyword(query)}&page=${page}`;
+      return withMirror(this, async read => listing(await read('/s.php', body), Number(page), '', true));
+    },
 
-    detail: routed(async (read, origin, value) => {
+    async detail(value) {
       const id = String(value);
       const path = bookPath(id);
-      const doc = await read(path);
-      const title = text(doc, '.detail h1');
-      const info = Park.html.paragraphs(doc.querySelector('.detail .info'));
-      const field = label => info.find(line => line.startsWith(label))?.slice(label.length).trim() || '';
-      const author = field('作者：');
-      const count = wordCount(info.find(line => /^字数[：:]/.test(line)) || '');
-      const total = pageCount(doc, 1);
-      if (!title || total > 500) throw Park.error('PARSE', '小说目录为空或受限');
-      const first = directory(doc, path, 1, total);
-      const rest = await Park.utils.mapLimit(Array.from({ length: total - 1 }, (_, index) => index + 2), 3, async page => {
-        const next = await read(`${path.slice(0, -1)}_${page}/`);
-        if (pageCount(next, page) !== total) throw Park.error('PARSE', '分页解析失败');
-        return directory(next, path, page, total);
-      });
-      const chapters = [];
-      const seen = new Set();
-      for (const group of [first, ...rest]) {
-        const previous = seen.size;
-        for (const chapter of group) {
-          if (seen.has(chapter.id)) continue;
-          seen.add(chapter.id);
-          chapters.push(chapter);
+      return withMirror(this, async (read, origin) => {
+        const doc = await read(path);
+        const title = text(doc, '.detail h1');
+        const info = Park.html.paragraphs(doc.querySelector('.detail .info'));
+        const field = label => info.find(line => line.startsWith(label))?.slice(label.length).trim() || '';
+        const author = field('作者：');
+        const count = wordCount(info.find(line => /^字数[：:]/.test(line)) || '');
+        const total = pageCount(doc, 1);
+        if (!title || total > 500) throw Park.error('PARSE', '小说目录为空或受限');
+        const first = directory(doc, path, 1, total);
+        const rest = await Park.utils.mapLimit(Array.from({ length: total - 1 }, (_, index) => index + 2), 3, async page => {
+          const next = await read(`${path.slice(0, -1)}_${page}/`);
+          if (pageCount(next, page) !== total) throw Park.error('PARSE', '分页解析失败');
+          return directory(next, path, page, total);
+        });
+        const chapters = [];
+        const seen = new Set();
+        for (const group of [first, ...rest]) {
+          const previous = seen.size;
+          for (const chapter of group) {
+            if (seen.has(chapter.id)) continue;
+            seen.add(chapter.id);
+            chapters.push(chapter);
+          }
+          if (seen.size === previous) throw Park.error('PARSE', '分页解析失败');
         }
-        if (seen.size === previous) throw Park.error('PARSE', '分页解析失败');
-      }
-      const description = Park.html.paragraphs(doc.querySelector('.book-intro .bd')).join('\n');
-      return { id, title, url: origin + path, cover: '', language: 'zh', mediaKind: 'novel',
-        authors: author ? [author] : [], category: field('类型：'), description, subtitle: count || description,
-        badge: text(doc, '.detail .status').replace(/\.+$/, ''), tags: [], uploaded: '', chapters };
-    }),
+        const description = Park.html.paragraphs(doc.querySelector('.book-intro .bd')).join('\n');
+        return { id, title, url: origin + path, cover: '', language: 'zh', mediaKind: 'novel',
+          authors: author ? [author] : [], category: field('类型：'), description, subtitle: count || description,
+          badge: text(doc, '.detail .status').replace(/\.+$/, ''), tags: [], uploaded: '', chapters };
+      });
+    },
 
-    textChapter: routed(async (read, origin, id, chapterId) => {
+    async textChapter(id, chapterId) {
       if (!NUMBER.test(String(chapterId))) throw Park.error('NOT_FOUND', '章节编号无效');
       const base = bookPath(id) + chapterId;
-      const first = chapterPart(await read(base + '.html'), chapterId, 1);
-      const rest = await Park.utils.mapLimit(Array.from({ length: first.total - 1 }, (_, index) => index + 2), 3, async page =>
-        chapterPart(await read(`${base}_${page}.html`), chapterId, page, first));
-      const paragraphs = first.paragraphs;
-      let endsParagraph = first.endsParagraph;
-      for (const part of rest) {
-        if (!endsParagraph && part.continued) paragraphs[paragraphs.length - 1] += part.paragraphs.shift();
-        paragraphs.push(...part.paragraphs);
-        endsParagraph = part.endsParagraph;
-      }
-      return { title: first.title, paragraphs };
-    }),
+      return withMirror(this, async read => {
+        const first = chapterPart(await read(base + '.html'), chapterId, 1);
+        const rest = await Park.utils.mapLimit(Array.from({ length: first.total - 1 }, (_, index) => index + 2), 3, async page =>
+          chapterPart(await read(`${base}_${page}.html`), chapterId, page, first));
+        const paragraphs = first.paragraphs;
+        let endsParagraph = first.endsParagraph;
+        for (const part of rest) {
+          if (!endsParagraph && part.continued) paragraphs[paragraphs.length - 1] += part.paragraphs.shift();
+          paragraphs.push(...part.paragraphs);
+          endsParagraph = part.endsParagraph;
+        }
+        return { title: first.title, paragraphs };
+      });
+    },
   });
 })();
